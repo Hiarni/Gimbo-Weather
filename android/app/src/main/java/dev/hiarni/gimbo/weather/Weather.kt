@@ -101,6 +101,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
     /** Erste Viertelstunde mit Niederschlag in der nächsten Zeit: Beginn oder null. Danach stundenweise bis 24 Stunden. */
     fun nextRain(time: Long): Long? {
+        spell(time)?.let { return maxOf(it.from, time) } // dieselben Zeiten wie der Countdown
         val q = quarters.filter { it.first + 900 > time }
         q.firstOrNull { it.second >= 0.1 }?.let { return maxOf(it.first, time) }
         val from = q.lastOrNull()?.let { it.first + 900 } ?: time
@@ -113,8 +114,8 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
         val snow = hours.getOrNull(hourAt(r))?.let { Kind.of(it.code) == Kind.SNOW } == true
         val what = if (snow) t("Schnee", "Snow") else t("Regen", "Rain")
         return if (r - time < 300) {
-            val dry = quarters.firstOrNull { it.first > time && it.second < 0.1 }
-            if (dry != null) t("$what bis ${hm(dry.first)}", "$what until ${hm(dry.first)}") else t("Gerade $what", "$what right now")
+            val s = spell(time)?.takeIf { it.from <= r }; val dry = if (s != null) s.to else quarters.firstOrNull { it.first > time && it.second < 0.1 }?.first
+            if (dry != null) t("$what bis ${hm(dry)}", "$what until ${hm(dry)}") else t("Gerade $what", "$what right now")
         } else if (date(r) != date(time) && clock(r) >= 5) t("$what morgen ab ${hm(r)}", "$what tomorrow from ${hm(r)}") // abends sonst mit heute zu verwechseln
         else t("$what ab ${hm(r)}", "$what from ${hm(r)}")
     }
@@ -124,7 +125,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
         val q = quarters.filter { it.first + 900 > time }; var j = 0
         while (true) { val i = (j until q.size).firstOrNull { q[it].second >= .1 } ?: return null
             j = i; while (j < q.size && (q[j].second >= .1 || (j + 1 < q.size && q[j + 1].second >= .1))) j++
-            val part = q.subList(i, j); if (part.sumOf { it.second } < .2) continue // nur Tropfen: der nächste Abschnitt zählt
+            val part = q.subList(i, j); if (q[i].first > time && part.sumOf { it.second } < .2) continue // nur Tropfen: der nächste Abschnitt zählt. Läuft er schon, fehlt der vergangene Teil in der Summe
             return Spell(q[i].first, if (j < q.size) q[j].first else null, hours.getOrNull(hourAt(q[i].first))?.let { Kind.of(it.code) == Kind.SNOW } == true, part.maxOf { it.second }) }
     }
 

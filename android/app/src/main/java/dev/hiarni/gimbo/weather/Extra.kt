@@ -72,12 +72,12 @@ object Extra {
         val k = key(p)
         if (models) get("ens$k", "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime&forecast_days=15&models=ecmwf_ifs025&daily=temperature_2m_max,temperature_2m_min,precipitation_sum")
             ?.let { o -> runCatching { Spread.parse(o) }.getOrNull() }?.takeIf { it.isNotEmpty() }?.let { sure[k] = it }
+        File(Store.app.cacheDir, "extra").listFiles()?.filter { nowSec() - it.lastModified() / 1000 > 3 * 86400 }?.forEach { it.delete() }
         if (!wet) return
         val sea = get("sea$k", "https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime&forecast_days=7&current=wave_height,wave_direction,wave_period,sea_surface_temperature&daily=wave_height_max")
             ?.let { o -> runCatching { parseSea(o, p) }.getOrNull() }
         val lake = lake(known, p.lat, p.lon)?.let { i -> val day = DateTimeFormatter.ofPattern("yyyyMMdd"); val now = LocalDate.now(ZoneOffset.UTC)
             get("lake-${i.key}", "https://alplakes-api.eawag.ch/simulations/1d/point/simstrat/${i.key}/${now.minusDays(1).format(day)}0000/${now.plusDays(4).format(day)}0000/1?variables=T&resample=daily")?.let { o -> runCatching { parseLake(o, i) }.getOrNull() } }
         water[k] = Water(sea, lake)
-        File(Store.app.cacheDir, "extra").listFiles()?.filter { nowSec() - it.lastModified() / 1000 > 3 * 86400 }?.forEach { it.delete() }
     }
 }

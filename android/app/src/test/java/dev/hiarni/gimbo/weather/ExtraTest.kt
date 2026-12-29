@@ -27,6 +27,9 @@ class ExtraTest {
         val s = of(h, quarters(0.0, 0.0, .4, .3, 0.0, .3, 0.0, 0.0, 0.0)).spell(100)!!; assertEquals(1800L, s.from); assertEquals(5400L, s.to)
         assertNull(of(h, quarters(0.0, .1, 0.0, 0.0)).spell(100)); assertNull(of(h, quarters(0.0, 0.0)).spell(100)); assertNull(of(h).spell(100))
         assertNull(of(h, quarters(.5, .5, .5)).spell(100)!!.to)
+        of(h, quarters(.15, .15, 0.0, 0.0)).spell(1000)!!.let { assertEquals(900L, it.from); assertEquals(1800L, it.to) } // letzte Viertelstunde eines leichten Regens
+        of(h, quarters(.4, .3, 0.0, .3, 0.0, 0.0)).let { assertEquals(3600L, it.spell(120)!!.to); assertEquals("Regen bis 01:00", it.rainText(120)) } // Startseite und Countdown nennen dasselbe Ende
+        assertEquals("Regen ab 01:00", of(h, quarters(0.0, .1, 0.0, 0.0, 1.0, 1.2, 0.0)).rainText(100)); assertEquals("Regen ab 00:15", of(h, quarters(0.0, .1, 0.0, 0.0)).rainText(100))
         of(h, quarters(0.0, .1, 0.0, 0.0, 1.0, 1.2, 0.0, 0.0)).spell(100)!!.let { assertEquals(3600L, it.from); assertEquals(5400L, it.to) } // Tropfen vorab verdecken den Regen nicht
         assertTrue(of(h.map { it.copy(code = 73) }, quarters(.5, 0.0, 0.0)).spell(100)!!.snow)
     }

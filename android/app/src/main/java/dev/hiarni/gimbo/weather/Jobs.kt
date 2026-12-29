@@ -94,7 +94,7 @@ object Notes {
     fun show(c: Context, channel: String, id: Int, title: String, text: String, tab: String, place: String = "", until: Long = 0) {
         channels(c)
         val open = PendingIntent.getActivity(c, 10_000 + id, Intent(c, MainActivity::class.java).setAction("note$id").putExtra("tab", tab).putExtra("place", place), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        c.getSystemService(NotificationManager::class.java).notify(id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).apply { if (until > 0) setTimeoutAfter((until - nowSec()).coerceAtLeast(60) * 1000) }.build())
+        c.getSystemService(NotificationManager::class.java).notify(id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).addExtras(android.os.Bundle().apply { putString("place", place) }).apply { if (until > 0) setTimeoutAfter((until - nowSec()).coerceAtLeast(60) * 1000) }.build())
     }
 
     /** Eine schon gemeldete Warnung. [note] ist die Nummer ihres Hinweises. */
@@ -118,7 +118,9 @@ object Notes {
     }
 
     /** Der Ort ist weg oder woanders: seine Hinweise löschen und nichts mehr davon wissen. */
-    fun forget(c: Context, id: String) { val m = c.getSystemService(NotificationManager::class.java); Store.prefs.getStringSet("warned$id", null)?.mapNotNull(Told::of)?.forEach { m.cancel(it.note) }; Store.prefs.edit().remove("warned$id").apply(); Shower.forget(c, id) }
+    fun forget(c: Context, id: String) { val m = c.getSystemService(NotificationManager::class.java); Store.prefs.getStringSet("warned$id", null)?.mapNotNull(Told::of)?.forEach { m.cancel(it.note) }
+        for (n in m.activeNotifications) if (n.notification.extras.getString("place") == id) m.cancel(n.id)
+        Store.prefs.edit().apply { remove("warned$id"); for (k in Store.prefs.all.keys) if (k.endsWith("@$id")) remove(k) }.apply(); Shower.forget(c, id) }
 
     /** Meldet Neues und nimmt Aufgehobenes zurück. Ohne Auskunft bleibt alles, wie es ist. */
     fun warn(c: Context, p: Place, w: Warnings?, s: Settings, off: (Long) -> Int) { if (w == null) return
@@ -128,26 +130,26 @@ object Notes {
         Store.prefs.edit().putStringSet(key, keep.map { it.toString() }.toSet()).apply() }
 
     fun check(c: Context, p: Place, r: Report, s: Settings) {
-        val now = nowSec(); val pr = Store.prefs; val f = r.forecast; val u = Units(s)
+        val now = nowSec(); val pr = Store.prefs; val f = r.forecast; val u = Units(s); val mine = "@${p.id}" // gemerkt wird je Ort
         if (s.notifyWarn) warn(c, p, r.warnings, s, f::off)
         if (now - r.loaded > 2 * 3600) return // Abruf misslungen: aus einer alten Prognose keine Hinweise ableiten
         val main = p.id == Store.places.value.getOrNull(Store.current.value)?.id; if (!main) return
         if (s.notifyShower) Shower.check(c, p, f) // zeigt mehr als der einfache Hinweis und ersetzt ihn
-        else if (s.notifyRain) { val at = f.nextRain(now); val last = pr.getLong("rainNoted", 0)
-            if (at != null && at - now in 300..3600 && now - last > 3 * 3600) { show(c, INFO, 901, f.rainText(now), p.name, "home", p.id); pr.edit().putLong("rainNoted", now).apply() } }
+        else if (s.notifyRain) { val at = f.nextRain(now); val last = pr.getLong("rainNoted$mine", 0)
+            if (at != null && at - now in 300..3600 && now - last > 3 * 3600) { show(c, INFO, 901, f.rainText(now), p.name, "home", p.id); pr.edit().putLong("rainNoted$mine", now).apply() } }
         val km = r.flash
-        if (s.notifyFlash && km != null && km in 0.0..40.0 && now - r.loaded < 900 && now - pr.getLong("flashNoted", 0) > 2 * 3600) { show(c, WARN, 903, if (km < 5) t("Blitze ganz in der Nähe", "Lightning very close") else t("Blitze ${u.distance(km * 1000)} entfernt", "Lightning ${u.distance(km * 1000)} away"), p.name, "home", p.id); pr.edit().putLong("flashNoted", now).apply() }
+        if (s.notifyFlash && km != null && km in 0.0..40.0 && now - r.loaded < 900 && now - pr.getLong("flashNoted$mine", 0) > 2 * 3600) { show(c, WARN, 903, if (km < 5) t("Blitze ganz in der Nähe", "Lightning very close") else t("Blitze ${u.distance(km * 1000)} entfernt", "Lightning ${u.distance(km * 1000)} away"), p.name, "home", p.id); pr.edit().putLong("flashNoted$mine", now).apply() }
         if (s.notifyAurora) Ideas.tonight(Store.kp.value, f, now, p.lat, p.lon)?.let { a -> val night = f.date(a.time - 43200).toString()
-            if (a.level > 0 && !(a.cloud > 70) && pr.getString("aurora", "") != night) { show(c, INFO, 904, t("Polarlicht möglich ab ${f.hm(a.time)}", "Aurora possible from ${f.hm(a.time)}"), if (a.level == 2) t("Mit freiem Auge, Kp ${u.plain(a.kp, 1)}", "To the naked eye, Kp ${u.plain(a.kp, 1)}") else t("Tief am Horizont, am besten mit der Kamera, Kp ${u.plain(a.kp, 1)}", "Low on the horizon, best with a camera, Kp ${u.plain(a.kp, 1)}"), "home", p.id); pr.edit().putString("aurora", night).apply() } }
+            if (a.level > 0 && !(a.cloud > 70) && pr.getString("aurora$mine", "") != night) { show(c, INFO, 904, t("Polarlicht möglich ab ${f.hm(a.time)}", "Aurora possible from ${f.hm(a.time)}"), if (a.level == 2) t("Mit freiem Auge, Kp ${u.plain(a.kp, 1)}", "To the naked eye, Kp ${u.plain(a.kp, 1)}") else t("Tief am Horizont, am besten mit der Kamera, Kp ${u.plain(a.kp, 1)}", "Low on the horizon, best with a camera, Kp ${u.plain(a.kp, 1)}"), "home", p.id); pr.edit().putString("aurora$mine", night).apply() } }
         if (s.notifyGolden) Ideas.golden(f, now, p.lat, p.lon).firstOrNull { !it.morning }?.let { g -> val day = f.date(g.from).toString()
-            if (g.from - now in -600..4500 && g.cloud in 0.0..75.0 && pr.getString("golden", "") != day) { show(c, INFO, 905, t("Goldene Stunde ${f.hm(g.from)}–${f.hm(g.to)}", "Golden hour ${f.hm(g.from)}–${f.hm(g.to)}"), "${p.name}: ${Ideas.colors(g)}", "home", p.id); pr.edit().putString("golden", day).apply() } }
+            if (g.from - now in -600..4500 && g.cloud in 0.0..75.0 && pr.getString("golden$mine", "") != day) { show(c, INFO, 905, t("Goldene Stunde ${f.hm(g.from)}–${f.hm(g.to)}", "Golden hour ${f.hm(g.from)}–${f.hm(g.to)}"), "${p.name}: ${Ideas.colors(g)}", "home", p.id); pr.edit().putString("golden$mine", day).apply() } }
         val h = f.clock(now); val today = f.date(now).toString()
-        if (s.notifyFrost && h in 15.0..22.0 && pr.getString("frost", "") != today) Ideas.frost(f, now)?.let { x ->
-            show(c, INFO, 907, t("Frost heute Nacht: ${u.temp(x.min)}", "Frost tonight: ${u.temp(x.min)}"), t("${p.name}: ab ${f.hm(x.from)} friert es. Pflanzen schützen, Scheiben abdecken.", "${p.name}: freezing from ${f.hm(x.from)}. Protect plants, cover the windscreen."), "home", p.id, x.from + 6 * 3600); pr.edit().putString("frost", today).apply() }
-        if (s.notifyHeat) Ideas.heat(f, now)?.let { x -> if (pr.getString("heat", "") != "${x.day}") { val feels = if (x.feels >= x.max + 1) t(", gefühlt ${u.temp(x.feels)}", ", feels like ${u.temp(x.feels)}") else ""
-            show(c, INFO, 908, (if ("${x.day}" == today) t("Heute Hitze: ", "Heat today: ") else t("Morgen Hitze: ", "Heat tomorrow: ")) + u.temp(x.max) + feels, t("${p.name}: am heißesten um ${f.hm(x.at)}. Früh lüften, viel trinken.", "${p.name}: hottest at ${f.hm(x.at)}. Air rooms early, drink plenty."), "home", p.id, x.at + 6 * 3600); pr.edit().putString("heat", "${x.day}").apply() } }
-        if (s.notifyPollen && h in 5.0..12.0 && pr.getString("pollen", "") != today) r.air?.let { Ideas.pollen(it, f, now, s.pollen) }?.let { x ->
-            show(c, INFO, 909, t("Starker Pollenflug: ", "High pollen: ") + x.kinds.joinToString(", ") { pollenName(it) }, p.name + ": " + t("am stärksten ${f.hm(x.from)}–${f.hm(x.to)}", "strongest ${f.hm(x.from)}–${f.hm(x.to)}") + (x.calm?.let { t(", ab ${f.hm(it)} deutlich weniger", ", much less from ${f.hm(it)}") } ?: ""), "home", p.id, now + 14 * 3600); pr.edit().putString("pollen", today).apply() }
+        if (s.notifyFrost && h in 15.0..22.0 && pr.getString("frost$mine", "") != today) Ideas.frost(f, now)?.let { x ->
+            show(c, INFO, 907, t("Frost heute Nacht: ${u.temp(x.min)}", "Frost tonight: ${u.temp(x.min)}"), t("${p.name}: ab ${f.hm(x.from)} friert es. Pflanzen schützen, Scheiben abdecken.", "${p.name}: freezing from ${f.hm(x.from)}. Protect plants, cover the windscreen."), "home", p.id, x.from + 6 * 3600); pr.edit().putString("frost$mine", today).apply() }
+        if (s.notifyHeat) Ideas.heat(f, now)?.let { x -> if (pr.getString("heat$mine", "") != "${x.day}") { val feels = if (x.feels >= x.max + 1) t(", gefühlt ${u.temp(x.feels)}", ", feels like ${u.temp(x.feels)}") else ""
+            show(c, INFO, 908, (if ("${x.day}" == today) t("Heute Hitze: ", "Heat today: ") else t("Morgen Hitze: ", "Heat tomorrow: ")) + u.temp(x.max) + feels, t("${p.name}: am heißesten um ${f.hm(x.at)}. Früh lüften, viel trinken.", "${p.name}: hottest at ${f.hm(x.at)}. Air rooms early, drink plenty."), "home", p.id, x.at + 6 * 3600); pr.edit().putString("heat$mine", "${x.day}").apply() } }
+        if (s.notifyPollen && h in 5.0..12.0 && pr.getString("pollen$mine", "") != today) r.air?.let { Ideas.pollen(it, f, now, s.pollen) }?.let { x ->
+            show(c, INFO, 909, t("Starker Pollenflug: ", "High pollen: ") + x.kinds.joinToString(", ") { pollenName(it) }, p.name + ": " + t("am stärksten ${f.hm(x.from)}–${f.hm(x.to)}", "strongest ${f.hm(x.from)}–${f.hm(x.to)}") + (x.calm?.let { t(", ab ${f.hm(it)} deutlich weniger", ", much less from ${f.hm(it)}") } ?: ""), "home", p.id, now + 14 * 3600); pr.edit().putString("pollen$mine", today).apply() }
         if (s.notifyMorning) { val day = today
             if (h >= s.morningHour && h < s.morningHour + 3 && pr.getString("morning", "") != day) { val d = f.days[f.today(now)]
                 show(c, INFO, 902, "${p.name}: ${u.temp(d.min)} / ${u.temp(d.max)}", "${kindName(d.code)}. ${f.rainText(now)}. " + t("Böen bis ${u.wind(d.gust)}", "Gusts up to ${u.wind(d.gust)}") + "\n" + Ideas.wear(f, now).joinToString(". "), "home", p.id); pr.edit().putString("morning", day).apply() } }

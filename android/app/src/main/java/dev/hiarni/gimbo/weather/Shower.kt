@@ -44,9 +44,9 @@ object Shower {
     private const val QUIET = "showerQuiet"
     /** Gehört [s] noch zum weggewischten Niederschlag bis [until]? Dann das neue Ende der Ruhe, sonst null. */
     fun hush(s: Spell, until: Long): Long? = if (s.from > until + 1800) null else maxOf(until, s.to ?: (s.from + 6 * 3600))
-    private fun hold(id: String, until: Long) { val q = kept(QUIET) ?: JSONObject(); for (k in q.keys().asSequence().toList()) if (q.optLong(k) + 1800 < nowSec()) q.remove(k); Store.prefs.edit().putString(QUIET, q.put(id, until).toString()).apply() }
+    @Synchronized private fun hold(id: String, until: Long) { val q = kept(QUIET) ?: JSONObject(); for (k in q.keys().asSequence().toList()) if (q.optLong(k) + 1800 < nowSec()) q.remove(k); Store.prefs.edit().putString(QUIET, q.put(id, until).toString()).apply() }
     /** Neu eingeschaltet: auch Weggewischtes wieder zeigen. */
-    fun wake() = Store.prefs.edit().remove(QUIET).apply()
+    @Synchronized fun wake() = Store.prefs.edit().remove(QUIET).apply()
 
     @Synchronized fun clear(c: Context) { c.getSystemService(NotificationManager::class.java).cancel(ID); Store.prefs.edit().remove("shower").apply() }
 
@@ -73,6 +73,6 @@ object Shower {
         override fun onReceive(c: Context, i: Intent) { Store.init(c)
             // „gone“ meldet Android beim Wegwischen und beim Ablauf. Weggewischt: für diesen Regen Ruhe
             if (i.action == "turn" || i.action == Intent.ACTION_BOOT_COMPLETED || nowSec() >= i.getLongExtra("end", 0) - 3) show(c)
-            else i.getStringExtra("place")?.let { hold(it, i.getLongExtra("off", 0)) } }
+            else i.getStringExtra("place")?.let { hold(it, i.getLongExtra("off", 0)); show(c) } } // show: ein Abruf kann sie eben neu gesetzt haben
     }
 }
