@@ -46,8 +46,8 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
     }
 
     class Point(val temp: Double, val rain: Double, val press: Double, val wind: Double, val dir: Double)
-    /** Werte an einer Stelle zur vollen Stunde; außerhalb des Gitters null. */
-    fun at(lat: Double, lon: Double, time: Long): Point? { val y = Mercator.y(lat); val x = Mercator.x(lon).let { it - Math.round(it - (x0 + x1) / 2) }; if (x !in x0..x1 || y !in y0..y1) return null
+    /** Werte an einer Stelle zur vollen Stunde; außerhalb des Gitters und nach seinem Ende null. */
+    fun at(lat: Double, lon: Double, time: Long): Point? { val y = Mercator.y(lat); val x = Mercator.x(lon).let { it - Math.round(it - (x0 + x1) / 2) }; if (x !in x0..x1 || y !in y0..y1 || time >= times.last() + 3600) return null
         val i = times.indexOfLast { it <= time }.coerceAtLeast(0); fun v(k: String): Double { return sample(fields.getValue(k)[i], x, y).toDouble() }; val u = v("u"); val w = v("v")
         // u nach Osten, v nach Süden; genannt wird die Richtung, aus der es weht
         return Point(v("temp"), v("rain").coerceAtLeast(.0), v("press"), kotlin.math.hypot(u, w), (Math.toDegrees(kotlin.math.atan2(-u, w)) + 360) % 360) }
@@ -78,7 +78,7 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
 
         fun parse(points: List<JSONObject>, l: Double, t: Double, r: Double, b: Double): Grid {
             check(points.size == N * N)
-            val tm = points[0].getJSONObject("hourly").getJSONArray("time"); val times = (0 until tm.length()).map { tm.getLong(it) }
+            val tm = points[0].getJSONObject("hourly").getJSONArray("time"); val times = (0 until tm.length()).map { tm.getLong(it) }; check(times.size > 1)
             fun arr(k: String) = Array(times.size) { h -> FloatArray(N * N) { i -> points[i].getJSONObject("hourly").optJSONArray(k)?.let { if (it.isNull(h)) null else it.optDouble(h).toFloat() } ?: 0f } }
             val s = arr("wind_speed_10m"); val d = arr("wind_direction_10m")
             // Windrichtung als Vektor mitteln, sonst ergibt 350° und 10° Südwind

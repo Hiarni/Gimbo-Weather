@@ -90,12 +90,13 @@ fun MapScreen(bottom: Dp) {
     val trip = Pocket.pack?.takeIf { offline && !online && now < it.until }; val shots = trip?.takeIf { it.radarAt > 0 && now - it.radarAt in 0 until Pocket.RADAR }
     val film = trip == null && !radarOn && !gridOn && "sat" in on
     val lag by remember { derivedStateOf { val h = if (m.w > 0) (m.w / m.world / 2).coerceAtMost(.5) else .0; listOf(-h, .0, h).maxOf { Sources.filmLag((Mercator.lon(m.x + it) + 540) % 360 - 180) } } }
-    val frames = remember(past, now / 600, dwd, radarOn, film, lag, trip) { if (film) Sources.filmTimes(lag, now).map { Frame(it, Sources.film(it), t("Wolken der letzten sechs Stunden", "Clouds of the last six hours")) } else if (radarOn && shots != null) Radar.timeline(shots.past, now, shots.dwd, shots.radarAt).map { f -> Frame(f.time, f.source?.only(Pocket.RAIN), f.origin) }
-        else if (radarOn) Radar.timeline(if (trip != null) past.filter { now - it.time < Pocket.RADAR } else past, now, dwd && trip == null) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
+    val frames = remember(past, now / 600, dwd, radarOn, film, lag, trip, shots) { val all = if (film) Sources.filmTimes(lag, now).map { Frame(it, Sources.film(it), t("Wolken der letzten sechs Stunden", "Clouds of the last six hours")) } else if (radarOn && shots != null) Radar.timeline(shots.past, now, shots.dwd, shots.radarAt).map { f -> Frame(f.time, f.source?.only(Pocket.RAIN), f.origin) }
+        else if (radarOn) Radar.timeline(if (trip != null) past.filter { now - it.time < Pocket.RADAR } else past, now, dwd && trip == null) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) }
+        if (trip != null) all.filter { it.time <= trip.until } else all }
     val nowIndex = frames.indexOfLast { it.time <= now }.coerceAtLeast(0)
     val i = if (time == 0L || frames.isEmpty()) nowIndex else frames.indices.minBy { kotlin.math.abs(frames[it].time - time) }
     val frame = frames.getOrNull(i)
-    val loop = if (radarOn || film) frames.indices.filter { frames[it].source != null } else frames.indices.toList().take(25)
+    val loop = if (radarOn || film) frames.indices.filter { frames[it].source != null }.ifEmpty { frames.indices.toList().take(25) } else frames.indices.toList().take(25)
     val latest by rememberUpdatedState(Triple(frames, loop, i)) // beim Abspielen kommen neue Bilder dazu
     LaunchedEffect(play, s.mapSpeed) { if (play) { val wait = when (s.mapSpeed) { "slow" -> 750L; "fast" -> 220L; else -> 420L }
         while (true) { life.seen(); val (all, run, at) = latest; val k = run.indexOf(at).coerceAtLeast(0); delay(if (k == run.size - 1) wait * 3 else wait); if (run.isEmpty()) continue

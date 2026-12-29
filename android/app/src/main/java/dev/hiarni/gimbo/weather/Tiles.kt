@@ -167,14 +167,19 @@ object Tiles {
     }
 
     private fun disk(key: String) = File(dir, MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) })
-    private fun store(f: File, data: ByteArray) { val tmp = File(dir, f.name + "." + Thread.currentThread().id); tmp.writeBytes(data); tmp.renameTo(f); if (saved.incrementAndGet() % 400 == 0) trim(LIMIT) }
+    /** Wirft, wenn kein Platz ist. Den Ordner kann Android beim Leeren des Caches mitgenommen haben. */
+    private fun store(f: File, data: ByteArray) { dir.mkdirs(); val tmp = File(dir, f.name + "." + Thread.currentThread().id)
+        try { tmp.writeBytes(data); check(tmp.renameTo(f)) } catch (e: Exception) { tmp.delete(); throw e }; if (saved.incrementAndGet() % 400 == 0) trim(LIMIT) }
 
     /** Legt Kacheln nur auf die Festplatte und wartet darauf, höchstens zwei Minuten. Ergebnis: wie viele da sind. */
-    fun save(list: List<Pair<TileSource, IntArray>>, step: (Int) -> Unit): Int {
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(5); val ok = java.util.concurrent.atomic.AtomicInteger(); val done = java.util.concurrent.atomic.AtomicInteger()
-        for ((s, k) in list) pool.execute { runCatching { val key = "${s.id}/${k[0]}/${k[1]}/${k[2]}"; val url = s.url(k[0], k[1], k[2]); val f = disk(key)
-            if (url.isNotEmpty() && !f.exists()) { val data = load(Job(key, url, s)); val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, o); check(o.outWidth > 0); store(f, data) }; ok.incrementAndGet() }; step(done.incrementAndGet()) }
-        pool.shutdown(); pool.awaitTermination(120, java.util.concurrent.TimeUnit.SECONDS); pool.shutdownNow(); return ok.get()
+    fun save(list: List<Pair<TileSource, IntArray>>, step: (Int) -> Unit): Int = each(list, 120_000, step) { (s, k) -> val key = "${s.id}/${k[0]}/${k[1]}/${k[2]}"; val url = s.url(k[0], k[1], k[2]); val f = disk(key)
+            if (url.isNotEmpty() && !f.exists()) { val data = load(Job(key, url, s)); val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, o); check(o.outWidth > 0); store(f, data) } }
+
+    /** Fünf zugleich, höchstens [limit] Millisekunden. Danach meldet [step] nichts mehr, auch wenn noch etwas ausläuft. Ergebnis: wie viele gelangen. */
+    internal fun <T> each(list: List<T>, limit: Long, step: (Int) -> Unit, job: (T) -> Unit): Int {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(5); val gate = Any(); var over = false; var ok = 0; var done = 0
+        for (x in list) pool.execute { val good = runCatching { job(x) }.isSuccess; synchronized(gate) { if (!over) { if (good) ok++; step(++done) } } }
+        pool.shutdown(); pool.awaitTermination(limit, java.util.concurrent.TimeUnit.MILLISECONDS); synchronized(gate) { over = true }; pool.shutdownNow(); return ok
     }
 
     private fun fetch(j: Job) {
@@ -182,7 +187,7 @@ object Tiles {
         val data = if (f.exists()) f.readBytes() else load(j)
         val b = BitmapFactory.decodeByteArray(data, 0, data.size)
         if (b == null) { f.delete(); error("kein Bild") }
-        if (!f.exists()) store(f, data)
+        if (!f.exists()) runCatching { store(f, data) } // zeigen geht auch ohne Platz auf der Festplatte
         memory(j.key).put(j.key, j.clean?.invoke(b) ?: b); failed.remove(j.key)
     }
 

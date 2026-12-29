@@ -46,13 +46,16 @@ object Pocket {
 
     /** Liest den gespeicherten Stand (blockiert). */
     fun init(c: Context) { if (!read) synchronized(lock) { if (!read) { pack = runCatching { decode(file(c).readFully()) }.getOrNull(); read = true } } }
-    private fun save(c: Context, p: Pack) { val f = file(c); val o = f.startWrite(); try { o.write(encode(p)); f.finishWrite(o); pack = p } catch (e: Exception) { f.failWrite(o); throw e } }
+    private class Full : Exception()
+    private fun save(c: Context, p: Pack) { val b = encode(p); val f = file(c); var o: java.io.FileOutputStream? = null; try { o = f.startWrite(); o.write(b); f.finishWrite(o); pack = p } catch (e: java.io.IOException) { o?.let(f::failWrite); throw Full() } }
     fun clear(c: Context) = synchronized(lock) { read = true; file(c).delete(); pack = null }
+    /** Orte geändert: ohne den Ort dazu geht auch der Vorrat. Der eigene Standort darf sich bewegen, unterwegs ist er gerade dann nützlich. */
+    fun only(c: Context, l: List<Place>) { init(c); if (pack != null && l.none { it.gps || pack?.of(it) == true }) clear(c) }
     /** Der Kartenspeicher ist leer: Bilder sind keine mehr da. */
     fun dropRadar(c: Context) = synchronized(lock) { pack?.takeIf { it.radarAt > 0 }?.let { runCatching { save(c, it.with(0, "", false)) } }; Unit }
 
     private const val VERSION = 1; private val FIELDS = listOf("temp", "rain", "press", "u", "v")
-    internal fun encode(p: Pack): ByteArray { val b = ByteArrayOutputStream(); DataOutputStream(GZIPOutputStream(b)).use { o ->
+    internal fun encode(p: Pack): ByteArray { require(p.grid.times.size in 2..100 && p.radar.length < 60_000); val b = ByteArrayOutputStream(); DataOutputStream(GZIPOutputStream(b)).use { o ->
         o.writeInt(VERSION); o.writeUTF(p.name); o.writeDouble(p.lat); o.writeDouble(p.lon); o.writeLong(p.at); o.writeLong(p.radarAt); o.writeBoolean(p.dwd); p.radar.toByteArray().let { o.writeInt(it.size); o.write(it) }
         val g = p.grid; for (x in listOf(g.x0, g.y0, g.x1, g.y1)) o.writeDouble(x); o.writeInt(g.times.size); g.times.forEach(o::writeLong)
         for (k in FIELDS) for (a in g.fields.getValue(k)) a.forEach(o::writeFloat) }; return b.toByteArray() }
@@ -74,15 +77,17 @@ object Pocket {
 
     fun online(c: Context) = c.getSystemService(ConnectivityManager::class.java).let { m -> m.getNetworkCapabilities(m.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true }
 
+    internal fun may(net: Boolean, metered: Boolean, last: Long, now: Long) = net && !metered && now - last !in 0 until 3300
+
     /** Im Hintergrund: nur im WLAN und nur, wenn fällig; nach einem Fehlschlag frühestens in einer Stunde wieder. */
     fun auto(c: Context) { val p = Store.places.value.getOrNull(Store.current.value) ?: return; val s = Store.settings.value; init(c)
         if (pack?.takeIf { it.of(p) }?.let { !due(it.at, ZonedDateTime.now(), if (s.night) s.nightTo else 6) } == true) return
-        val m = c.getSystemService(ConnectivityManager::class.java); if (m.activeNetwork == null || m.isActiveNetworkMetered) return
-        if (nowSec() - Store.prefs.getLong("tripTry", 0) in 0 until 3300) return; Store.prefs.edit().putLong("tripTry", nowSec()).apply(); load(c, p, false) }
+        val m = c.getSystemService(ConnectivityManager::class.java); if (!may(m.activeNetwork != null, m.isActiveNetworkMetered, Store.prefs.getLong("tripTry", 0), nowSec())) return
+        Store.prefs.edit().putLong("tripTry", nowSec()).apply(); load(c, p, false) }
 
     /** Lädt die Vorhersage, mit [radar] auch die Bilder (blockiert). Ergebnis: null in Ordnung, sonst der Grund. */
     fun load(c: Context, p: Place, radar: Boolean): String? = synchronized(lock) {
-        init(c); busy = 0f
+        init(c); if (!Store.settings.value.trip) return null; busy = 0f // eben ausgeschaltet
         try {
             val b = box(p.lat, p.lon); val grid = Grid.load(b[0], b[1], b[2], b[3]); val old = pack?.takeIf { it.of(p) }
             val next = Pack(p.name, p.lat, p.lon, nowSec(), grid, old?.radarAt ?: 0, old?.radar.orEmpty(), old?.dwd ?: false); save(c, next); busy = .06f
@@ -94,7 +99,7 @@ object Pocket {
             // Einzelne Lücken schaden nicht, mit vielen wäre die Karte unterwegs löchrig
             if (got < want.size * .95) return t("Radar nur zum Teil geladen, bitte noch einmal versuchen", "Radar only partly loaded, please try again")
             save(c, next.with(now, list, dwd)); null
-        } catch (e: Exception) { if (e is Net.Http) t("Der Wetterdienst antwortet nicht (${e.code})", "The weather service isn't responding (${e.code})") else t("Keine Verbindung", "No connection") }
+        } catch (e: Exception) { if (e is Full) t("Auf dem Handy ist zu wenig Platz", "Not enough space on the phone") else if (e is Net.Http) t("Der Wetterdienst antwortet nicht (${e.code})", "The weather service isn't responding (${e.code})") else t("Keine Verbindung", "No connection") }
         finally { busy = null }
     }
     // Feiner als ein Kilometer löst das Radar nicht auf: Stufe 6 mit 512 Punkten genügt
