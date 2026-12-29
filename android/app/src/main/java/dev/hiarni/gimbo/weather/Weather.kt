@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -66,15 +66,23 @@ data class Warning(val id: String, val title: String, val level: Int, val from: 
 /** [covered] false: für diese Gegend lassen sich amtliche Warnungen nicht auf den Ort genau zuordnen. */
 data class Warnings(val list: List<Warning>, val covered: Boolean, val source: String = "", val community: String = "")
 
-/** Prognose eines Orts. Zeiten in Sekunden UTC, [offset] ist die Abweichung der Ortszeit. */
-class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val quarters: List<Pair<Long, Double>>, val offset: Int, val elevation: Double) {
+/** Prognose eines Orts. Zeiten in Sekunden UTC, [offset] ist die Abweichung der Ortszeit beim Abruf, [zone] kennt auch die nächste Zeitumstellung. */
+class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val quarters: List<Pair<Long, Double>>, val offset: Int, val elevation: Double, val zone: ZoneId = ZoneOffset.ofTotalSeconds(offset)) {
+    fun off(time: Long): Int = zone.rules.getOffset(Instant.ofEpochSecond(time)).totalSeconds
     /** Ortszeit als Stunde mit Bruchteil, 0 bis 24. */
-    fun clock(time: Long): Double = Math.floorMod(time + offset, 86400L) / 3600.0
-    fun date(time: Long): LocalDate = LocalDateTime.ofEpochSecond(time + offset, 0, ZoneOffset.UTC).toLocalDate()
-    fun hm(time: Long): String = clock(time).let { "%02d:%02d".format(Locale.ROOT, it.toInt(), ((it % 1) * 60).toInt()) }
+    fun clock(time: Long): Double = Math.floorMod(time + off(time), 86400L) / 3600.0
+    fun date(time: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(time + off(time), 86400L))
+    /** Datum eines Tageswerts: Open-Meteo zählt alle Tage ab Mitternacht im Versatz des Abrufs, auch hinter der Zeitumstellung. */
+    fun day(time: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(time + offset, 86400L))
+    fun hm(time: Long): String = (Math.floorMod(time + off(time), 86400L) / 60).let { "%02d:%02d".format(Locale.ROOT, it / 60, it % 60) }
+
+    /** Auf- und Untergang als Stunden für [arcOf]: 0 bis 0 in der Polarnacht, 0 bis 24 am Polartag. */
+    fun sun(d: Day): Pair<Double, Double> = if (d.sunrise == 0L || d.sunset == 0L) 6.0 to 18.0 else if (d.sunset <= d.sunrise) 0.0 to 0.0 else if (d.sunset - d.sunrise >= 86400) 0.0 to 24.0 else clock(d.sunrise) to clock(d.sunset)
+    /** Auf- und Untergang als Text; ohne beides ein einziger Eintrag. */
+    fun sunText(d: Day): List<String> = if (d.sunrise == 0L || d.sunset == 0L) listOf("–") else when (sun(d)) { 0.0 to 0.0 -> listOf(t("Polarnacht", "Polar night")); 0.0 to 24.0 -> listOf(t("Polartag", "Midnight sun")); else -> listOf(hm(d.sunrise), hm(d.sunset)) }
 
     fun hourAt(time: Long): Int = hours.indexOfLast { it.time <= time }.coerceAtLeast(0)
-    fun today(time: Long): Int = date(time).let { d -> days.indexOfFirst { date(it.time) == d }.coerceAtLeast(0) }
+    fun today(time: Long): Int = date(time).let { d -> days.indexOfFirst { day(it.time) == d }.coerceAtLeast(0) }
 
     /** Stand zur Zeit [time]: solange die Messung frisch ist sie selbst, danach die passende Stunde (Widget ohne Netz). */
     fun at(time: Long): Now {
@@ -93,7 +101,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
     fun rainText(time: Long): String {
         // Manche Modelle melden Regen ohne messbare Menge
-        val r = nextRain(time) ?: return if (hours.any { it.time + 3600 > time && it.time < time + 86400 && Kind.of(it.code) >= Kind.RAIN }) t("Höchstens ein paar Tropfen", "A few drops at most") else t("24 Stunden trocken", "Dry for 24 hours")
+        val r = nextRain(time) ?: return if (hours.any { it.time + 3600 > time && it.time < time + 86400 && Kind.of(it.code) >= Kind.RAIN }) (if (hours.none { it.time + 3600 > time && it.time < time + 86400 && Kind.of(it.code).let { k -> k >= Kind.RAIN && k != Kind.SNOW } }) t("Höchstens ein paar Flocken", "A few flakes at most") else t("Höchstens ein paar Tropfen", "A few drops at most")) else t("24 Stunden trocken", "Dry for 24 hours")
         val snow = hours.getOrNull(hourAt(r))?.let { Kind.of(it.code) == Kind.SNOW } == true
         val what = if (snow) t("Schnee", "Snow") else t("Regen", "Rain")
         return if (r - time < 300) {
@@ -102,6 +110,10 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
         } else if (date(r) != date(time) && clock(r) >= 5) t("$what morgen ab ${hm(r)}", "$what tomorrow from ${hm(r)}") // abends sonst mit heute zu verwechseln
         else t("$what ab ${hm(r)}", "$what from ${hm(r)}")
     }
+
+    /** Geltungszeit einer Warnung: läuft sie schon, nur das Ende, sonst auch der Beginn; an anderen Tagen mit Wochentag. */
+    fun span(w: Warning, now: Long): String { fun at(s: Long) = (if (date(s) == date(now)) "" else dayName(date(s), date(now)) + " ") + hm(s)
+        return if (w.from <= now) t("bis ${at(w.to)}", "until ${at(w.to)}") else t("${at(w.from)} bis ${at(w.to)}", "${at(w.from)} to ${at(w.to)}") }
 
     companion object {
         fun parse(o: JSONObject): Forecast {
@@ -128,7 +140,8 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
             val m = o.optJSONObject("minutely_15")
             val mt = m?.optJSONArray("time"); val mp = m?.a("precipitation")
             val quarters = (0 until (mt?.length() ?: 0)).map { mt!!.getLong(it) to mp!!.or0(it) }
-            return Forecast(now, hours, days, quarters, o.optInt("utc_offset_seconds"), o.num("elevation"))
+            val off = o.optInt("utc_offset_seconds"); val zone = runCatching { ZoneId.of(o.getString("timezone")) }.getOrDefault(ZoneOffset.ofTotalSeconds(off))
+            return Forecast(now, hours, days, quarters, off, o.num("elevation"), zone)
         }
 
         fun parseAir(o: JSONObject): Air {
@@ -149,7 +162,8 @@ fun JSONObject.num(k: String): Double = if (isNull(k)) Double.NaN else optDouble
 
 /** Lage von Sonne oder Mond auf dem Tagesbogen: Anteil 0 bis 1 und ob Tag ist. */
 fun arcOf(hour: Double, rise: Double, set: Double): Pair<Double, Boolean> {
-    if (rise == set) return 0.5 to (hour in 6.0..18.0) // Polartag oder Polarnacht
+    if (set - rise >= 24) return hour / 24 to true // Polartag
+    if (rise == set) return (hour + 12) % 24 / 24 to false // Polarnacht
     val day = if (rise < set) hour > rise && hour < set else hour > rise || hour < set
     fun span(a: Double, b: Double) = ((b - a) % 24 + 24) % 24
     return (if (day) span(rise, hour) / span(rise, set) else span(set, hour) / span(set, rise)).coerceIn(0.0, 1.0) to day
@@ -202,11 +216,13 @@ fun beaufort(kmh: Double): Int = listOf(1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 10
 fun compass(deg: Double): String = if (deg.isNaN()) "" else
     (if (Locale.getDefault().language == "de") listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW") else listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW"))[Math.floorMod((deg / 45).roundToInt(), 8)]
 
+/** Sprache für Wochentage und Monate, passend zu [t]: die Texte gibt es nur auf Deutsch und Englisch. */
+fun words(): Locale = Locale.getDefault().let { if (it.language == "de" || it.language == "en") it else Locale.ENGLISH }
 /** „17.“, englisch „17“. */
 fun dayNumber(d: LocalDate) = t("${d.dayOfMonth}.", "${d.dayOfMonth}")
 fun dayName(d: LocalDate, today: LocalDate, long: Boolean = false): String = when (d) {
     today -> t("Heute", "Today")
-    else -> d.dayOfWeek.getDisplayName(if (long) java.time.format.TextStyle.FULL else java.time.format.TextStyle.SHORT, Locale.getDefault()).removeSuffix(".")
+    else -> d.dayOfWeek.getDisplayName(if (long) java.time.format.TextStyle.FULL else java.time.format.TextStyle.SHORT, words()).removeSuffix(".")
 }
 fun aqiName(v: Double) = when { v.isNaN() -> "–"; v < 20 -> t("Sehr gut", "Good"); v < 40 -> t("Gut", "Fair"); v < 60 -> t("Mäßig", "Moderate"); v < 80 -> t("Schlecht", "Poor"); v < 100 -> t("Sehr schlecht", "Very poor"); else -> t("Extrem schlecht", "Extremely poor") }
 fun uvName(v: Double) = when { v.isNaN() -> "–"; v < 3 -> t("Niedrig", "Low"); v < 6 -> t("Mäßig", "Moderate"); v < 8 -> t("Hoch", "High"); v < 11 -> t("Sehr hoch", "Very high"); else -> t("Extrem", "Extreme") }

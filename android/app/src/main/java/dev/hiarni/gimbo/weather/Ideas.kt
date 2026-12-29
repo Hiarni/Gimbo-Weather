@@ -81,6 +81,7 @@ object Ideas {
     fun best(p: Plan, f: Forecast, time: Long): Slot? {
         val l = next(f, time, 48); var top: Slot? = null
         for (i in 0..l.size - p.hours) { val part = l.subList(i, i + p.hours); if (part.last().time - part[0].time != (p.hours - 1) * 3600L) continue
+            if (part.last().time + 3600 - max(part[0].time, time) < p.hours * 3600L - 1800) continue // von der laufenden Stunde ist zu wenig übrig
             val s = part.map { score(p, it, f.clock(it.time), moonPhase(it.time)) }; val v = ((min(s.min() * 1.2, s.average()) - i * .001) * 100).roundToInt()
             if (v > (top?.score ?: 34)) top = Slot(p, max(part[0].time, time), part.last().time + 3600, v, why(p, part)) }
         return top

@@ -100,7 +100,7 @@ object Draw {
     /** Tagesbogen: Sonne oder Mond wandert, links das Symbol, rechts Temperatur und Regenwahrscheinlichkeit. 200 × 118. */
     fun arc(c: Canvas, w: Float, h: Float, f: Forecast, time: Long, look: Look) = fit(c, w, h, 200f, 112f) {
         val n = f.at(time); val d = f.days[f.today(time)]; val hour = f.hours[f.hourAt(time)]
-        val (q, day) = arcOf(f.clock(time), f.clock(d.sunrise), f.clock(d.sunset))
+        val (q, day) = f.sun(d).let { (a, b) -> arcOf(f.clock(time), a, b) }
         val a = Math.PI * (1 - q)
         c.drawArc(RectF(18f, 14f, 182f, 178f), 180f, 180f, false, pen(look, look.dim(.85f), 2f))
         c.drawCircle(100 + 82 * cos(a).toFloat(), 96 - 82 * sin(a).toFloat(), 7.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) (if (look.warm) SUN else look.ink) else if (look.warm) look.moon else look.ink; if (look.shadow) setShadowLayer(3f, 0f, 1f, 0x66000000) })
@@ -109,13 +109,13 @@ object Draw {
         text(c, look.units.temp(n.temp), 109f, 81f, ink(look, 38f), 62f)
         // Fällt gerade etwas, zählt die Menge; „8 % Regen“ neben einer Regenwolke wäre Unsinn
         val falling = Kind.of(n.code) >= Kind.RAIN
-        text(c, if (falling) (if (hour.rain >= .1) look.units.rain(hour.rain) else t("Tropfen", "Drops")) else if (hour.chance.isNaN()) look.units.wind(n.wind) else t("${look.units.plain(hour.chance)} % Regen", "${look.units.plain(hour.chance)} % rain"), 109f, 99f, ink(look, 12.5f), 62f)
+        text(c, if (falling) (if (hour.rain >= .1) look.units.rain(hour.rain) else if (Kind.of(n.code) == Kind.SNOW) t("Flocken", "Flakes") else t("Tropfen", "Drops")) else if (hour.chance.isNaN()) look.units.wind(n.wind) else t("${look.units.plain(hour.chance)} % Regen", "${look.units.plain(hour.chance)} % rain"), 109f, 99f, ink(look, 12.5f), 62f)
     }
 
     fun five(c: Canvas, w: Float, h: Float, f: Forecast, time: Long, look: Look, n: Int = 5) = fit(c, w, h, 64f * n, 108f) {
         val from = f.today(time); val today = f.date(time)
         for (i in 0 until n) {
-            val d = f.days.getOrNull(from + i) ?: break; val x = 64f * i + 32; val date = f.date(d.time)
+            val d = f.days.getOrNull(from + i) ?: break; val x = 64f * i + 32; val date = f.day(d.time)
             text(c, dayName(date, today), x, 14f, ink(look, 15f, align = Paint.Align.CENTER), 60f)
             text(c, dayNumber(date), x, 29f, ink(look, 12f, look.dim(), align = Paint.Align.CENTER))
             icon(c, Kind.of(d.code), true, x - 17, 35f, 34f, look)
@@ -151,7 +151,7 @@ object Draw {
         fit(c, w, h, 330f, rows * 28f) {
             val from = f.today(time); val ds = f.days.drop(from).take(rows); val lo = ds.minOf { it.min }; val hi = ds.maxOf { it.max }
             ds.forEachIndexed { i, d ->
-                val y = i * 28f; val date = f.date(d.time); val span = max(1.0, hi - lo)
+                val y = i * 28f; val date = f.day(d.time); val span = max(1.0, hi - lo)
                 text(c, dayName(date, f.date(time)) + if (i > 0) " ${dayNumber(date)}" else "", 4f, y + 20, ink(look, 16f), 74f)
                 icon(c, Kind.of(d.code), true, 84f, y + 2, 24f, look)
                 text(c, look.units.temp(d.min), 152f, y + 20, ink(look, 16f, look.dim(), align = Paint.Align.RIGHT)); text(c, look.units.temp(d.max), 326f, y + 20, ink(look, 16f, align = Paint.Align.RIGHT))
@@ -169,12 +169,12 @@ object Draw {
 
     /** Monatsblatt mit handschriftlichem Namen. */
     fun month(c: Canvas, w: Float, h: Float, today: LocalDate, look: Look) = fit(c, w, h, 300f, 252f) {
-        val name = today.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, Locale.getDefault())
+        val name = today.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, words())
         text(c, name, 150f, 52f, ink(look, 58f, look.accent, script, Paint.Align.CENTER), 280f)
         val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek; val ym = YearMonth.from(today)
         val skip = Math.floorMod(ym.atDay(1).dayOfWeek.value - first.value, 7); val p = ink(look, 16f, align = Paint.Align.CENTER); val s = ink(look, 12f, look.dim(), align = Paint.Align.CENTER)
         val rows = (skip + ym.lengthOfMonth() + 6) / 7; val step = 160f / rows
-        for (i in 0 until 7) text(c, first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()).take(2), 24f + i * 42, 82f, s)
+        for (i in 0 until 7) text(c, first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, words()).take(2), 24f + i * 42, 82f, s)
         for (d in 1..ym.lengthOfMonth()) {
             val i = skip + d - 1; val x = 24f + (i % 7) * 42; val y = 88 + (i / 7) * step + step * .68f
             if (d == today.dayOfMonth) { c.drawCircle(x, y - 5.5f, 13f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.accent }); text(c, "$d", x, y, ink(Look(0xFF10201A.toInt(), units = look.units), 16f, align = Paint.Align.CENTER)) }
@@ -190,7 +190,7 @@ object Draw {
             val rain = f.nextRain(time); val kind = if (rain != null) Kind.of(f.hours[f.hourAt(rain)].code).let { if (it.ordinal < Kind.RAIN.ordinal) Kind.RAIN else it } else Kind.of(n.code)
             if (warn != null) triangle(c, 8f, 10f, 40f, warnColor(warn.level)) else icon(c, kind, n.day, 4f, 6f, 50f, look)
             text(c, warn?.title ?: f.rainText(time), 62f, 29f, ink(look, 20f), vw - 66)
-            text(c, if (warn != null) t("bis ${f.hm(warn.to)}, ", "until ${f.hm(warn.to)}, ") + f.rainText(time) else t("Böen bis ${look.units.wind(f.days[f.today(time)].gust)}", "Gusts up to ${look.units.wind(f.days[f.today(time)].gust)}"), 62f, 49f, ink(look, 14f, look.dim(.85f)), vw - 66)
+            text(c, if (warn != null) f.span(warn, time) + ", " + f.rainText(time) else t("Böen bis ${look.units.wind(f.days[f.today(time)].gust)}", "Gusts up to ${look.units.wind(f.days[f.today(time)].gust)}"), 62f, 49f, ink(look, 14f, look.dim(.85f)), vw - 66)
         }
     }
 
@@ -202,7 +202,8 @@ object Draw {
         c.drawLine(x + s / 2, y + s * .38f, x + s / 2, y + s * .6f, k); c.drawPoint(x + s / 2, y + s * .76f, k)
     }
 
-    fun moon(c: Canvas, w: Float, h: Float, phase: Double, look: Look) = fit(c, w, h, 40f, 40f) {
+    fun moon(c: Canvas, w: Float, h: Float, phase: Double, look: Look, south: Boolean = false) = fit(c, w, h, 40f, 40f) {
+        if (south) c.scale(-1f, 1f, 20f, 20f) // dort nimmt er von links zu
         c.drawCircle(20f, 20f, 17f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = look.dim(.16f) })
         // Beleuchteter Teil: Halbkreis plus oder minus halbe Ellipse
         val r = 17f; val k = cos(2 * Math.PI * phase).toFloat(); val p = Path(); val right = phase < .5

@@ -149,4 +149,25 @@ class WeatherTest {
         val l = (0L..3L).map { Frame(it, Sources.dwd(it), "DWD") }
         assertEquals(listOf(l[3], l[0], l[1]).map { it.source }, Radar.ahead(l, 2)); assertEquals(3, Radar.ahead(l, -1).size)
     }
+
+    private fun zoned(offset: Int, zone: String) = Forecast(f.now, f.hours, f.days, emptyList(), offset, 0.0, java.time.ZoneId.of(zone))
+    @Test fun clock_change_keeps_times_and_days_right() {
+        val spring = zoned(3600, "Europe/Vienna") // Abruf vor der Umstellung am 28.3.2027
+        assertEquals("06:40", spring.hm(isoSec("2027-03-29T04:40:00Z"))); assertEquals("13:00", spring.hm(isoSec("2027-03-27T12:00:00Z")))
+        val autumn = zoned(7200, "Europe/Vienna") // Tage zählt der Dienst weiter ab 22:00Z, auch nach dem 31.10.2027
+        assertEquals(java.time.LocalDate.of(2027, 11, 2), autumn.day(isoSec("2027-11-01T22:00:00Z"))); assertEquals("15:00", autumn.hm(isoSec("2027-11-02T14:00:00Z")))
+    }
+    @Test fun every_minute_reads_exactly() { val u = Forecast(f.now, f.hours, f.days, emptyList(), 0, 0.0); for (m in 0L until 1440) assertEquals("%02d:%02d".format(m / 60, m % 60), u.hm(m * 60)) }
+    @Test fun polar_day_and_night() {
+        val u = Forecast(f.now, f.hours, f.days, emptyList(), 0, 0.0); fun d(a: Long, b: Long) = f.days[0].copy(sunrise = a, sunset = b)
+        fun at(h: Double, x: Day) = u.sun(x).let { (a, b) -> arcOf(h, a, b) }
+        val night = d(864000, 864000); val day = d(864000, 950400)
+        for (h in listOf(0.0, 12.0, 22.0)) { assertFalse(at(h, night).second); assertTrue(at(h, day).second); assertTrue(at(h, day).first in 0.0..1.0 && at(h, night).first in 0.0..1.0) }
+        assertEquals(1, u.sunText(night).size); assertEquals(1, u.sunText(day).size); assertEquals(listOf("06:00", "18:00"), u.sunText(d(864000 + 21600, 864000 + 64800))); assertEquals(listOf("–"), u.sunText(d(0, 0)))
+        for (k in Kind.entries) assertEquals(Sky.palette(12.0, 0.0, 24.0, k)[0].toList(), Sky.palette(23.0, 0.0, 24.0, k)[0].toList())
+    }
+    @Test fun a_coming_warning_names_its_start() {
+        val u = Forecast(f.now, f.hours, f.days, emptyList(), 0, 0.0); val now = 20 * 3600L; fun w(a: Long, b: Long) = Warning("x", "Sturm", 2, a, b, "", "")
+        assertEquals("bis 22:00", u.span(w(0, 22 * 3600), now)); assertEquals("Fr 12:00 bis Fr 22:00", u.span(w(36 * 3600, 46 * 3600), now))
+    }
 }

@@ -60,7 +60,10 @@ import kotlin.math.max
 
 /** Uhrzeit in Sekunden, springt jede halbe Minute weiter. */
 @Composable
-fun clockNow(): Long { var n by remember { mutableLongStateOf(Demo.now()) }; LaunchedEffect(Unit) { while (true) { delay(30_000); n = Demo.now() } }; return n }
+fun clockNow(): Long { var n by remember { mutableLongStateOf(Demo.now()) }
+    // Im Tiefschlaf steht die Wartezeit still: beim Zurückkehren sofort nachstellen
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { n = Demo.now(); onPauseOrDispose { } }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); n = Demo.now() } }; return n }
 
 /** Zeichnung aus [Draw] in Compose. */
 @Composable
@@ -104,14 +107,14 @@ private fun Waiting(p: Place, openPlaces: () -> Unit) {
 @Composable
 fun Landscape(f: Forecast, time: Long, active: Boolean, modifier: Modifier = Modifier, quick: Boolean = false) {
     val s = Store.settings.value; val d = LocalDensity.current.density
-    val day = f.days[f.today(time)]; val n = f.at(time); val kind = Kind.of(n.code); val slot = if (quick) time / 1800 * 3 else time / 600
+    val (up, down) = f.sun(f.days[f.today(time)]); val n = f.at(time); val kind = Kind.of(n.code); val slot = if (quick) time / 1800 * 3 else time / 600
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth; val h = constraints.maxHeight
         var image by remember { mutableStateOf<Bitmap?>(null) }
         LaunchedEffect(w, h, slot, kind, s.photo, f, quick) {
             image = withContext(Dispatchers.Default) {
                 (if (s.photo) runCatching { BitmapFactory.decodeFile(Store.photoFile.path) }.getOrNull() else null)
-                    ?: Sky.bitmap(if (quick) w / 2 else w, if (quick) h / 2 else h, if (quick) d / 2 else d, f.clock(slot * 600), f.clock(day.sunrise), f.clock(day.sunset), kind)
+                    ?: Sky.bitmap(if (quick) w / 2 else w, if (quick) h / 2 else h, if (quick) d / 2 else d, f.clock(slot * 600), up, down, kind)
             }
         }
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -220,7 +223,7 @@ private fun status(p: Place, r: Report, time: Long): String {
     val day = if (old) r.forecast.date(r.loaded).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)) + " " else ""
     return (if (e != null) "$e. " else "") + t("Open-Meteo, Stand $day$at", "Open-Meteo, as of $day$at")
 }
-private fun daysText(f: Forecast, time: Long, n: Int, u: Units) = f.days.drop(f.today(time)).take(n).joinToString(". ") { dayName(f.date(it.time), f.date(time), true) + ": " + kindName(it.code) + ", " + u.temp(it.min) + " / " + u.temp(it.max) }
+private fun daysText(f: Forecast, time: Long, n: Int, u: Units) = f.days.drop(f.today(time)).take(n).joinToString(". ") { dayName(f.day(it.time), f.date(time), true) + ": " + kindName(it.code) + ", " + u.temp(it.min) + " / " + u.temp(it.max) }
 
 @Composable
 private fun PlaceTitle(p: Place, f: Forecast, time: Long, open: () -> Unit, light: Boolean) {
@@ -230,8 +233,8 @@ private fun PlaceTitle(p: Place, f: Forecast, time: Long, open: () -> Unit, ligh
             Text(p.name, color = c, fontSize = if (light) 27.sp else 24.sp, fontFamily = if (light) Jost else null, fontWeight = if (light) FontWeight.Light else FontWeight.SemiBold, style = if (light) Halo else TextStyle(), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
             Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.copy(alpha = .8f))
         }
-        val date = f.date(time).format(DateTimeFormatter.ofPattern(t("EEEE, d. MMMM", "EEEE, MMMM d"), LocalConfiguration.current.locales[0]))
-        Text(if (kotlin.math.abs(f.offset - java.util.TimeZone.getDefault().getOffset(time * 1000) / 1000) >= 900) "$date, ${f.hm(time)}" else date, color = c.copy(alpha = .9f), fontSize = 15.sp, style = if (light) Halo else TextStyle())
+        val date = f.date(time).format(DateTimeFormatter.ofPattern(t("EEEE, d. MMMM", "EEEE, MMMM d"), words()))
+        Text(if (kotlin.math.abs(f.off(time) - java.util.TimeZone.getDefault().getOffset(time * 1000) / 1000) >= 900) "$date, ${f.hm(time)}" else date, color = c.copy(alpha = .9f), fontSize = 15.sp, style = if (light) Halo else TextStyle())
         if (Store.places.value.size > 1) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(5.dp)) { Store.places.value.forEach { q -> Box(Modifier.size(5.dp).clip(CircleShape).background(c.copy(alpha = if (q.id == p.id) 1f else .35f))) } }
     }
 }
@@ -246,19 +249,16 @@ private fun Warned(r: Report, time: Long, glass: Boolean) {
         Painted("", Modifier.size(26.dp)) { k, x, _ -> Draw.triangle(k, 0f, 0f, x, tone.toArgb()) }
         Column(Modifier.padding(start = 12.dp)) {
             Text(w.title + if (list.size > 1) t(" und ${list.size - 1} weitere", " and ${list.size - 1} more") else "", color = if (glass) Color.White else c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(span(f, w, time), color = (if (glass) Color.White else c.onSurface).copy(alpha = .8f), fontSize = 13.sp)
+            Text(f.span(w, time), color = (if (glass) Color.White else c.onSurface).copy(alpha = .8f), fontSize = 13.sp)
         }
     }
     if (open) GimboDialog({ open = false }, t("Amtliche Warnungen", "Official warnings"), { DialogButton(t("Schließen", "Close")) { open = false } }) {
         for (x in list) Column(Modifier.padding(bottom = 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(Draw.warnColor(x.level)))); Text(x.title, Modifier.padding(start = 10.dp), color = c.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
-            Text(span(f, x, time), color = c.onSurfaceVariant, fontSize = 14.sp); Text(x.text, color = c.onSurface, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 6.dp)); Text(x.source + r.warnings?.community?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty(), color = c.onSurfaceVariant, fontSize = 12.sp)
+            Text(f.span(x, time), color = c.onSurfaceVariant, fontSize = 14.sp); Text(x.text, color = c.onSurface, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(vertical = 6.dp)); Text(x.source + r.warnings?.community?.takeIf { it.isNotBlank() }?.let { ", $it" }.orEmpty(), color = c.onSurfaceVariant, fontSize = 12.sp)
         }
     }
 }
-private fun span(f: Forecast, w: Warning, now: Long): String { fun at(s: Long) = (if (f.date(s) == f.date(now)) "" else dayName(f.date(s), f.date(now)) + " ") + f.hm(s)
-    return if (w.from <= now) t("bis ${at(w.to)}", "until ${at(w.to)}") else t("${at(w.from)} bis ${at(w.to)}", "${at(w.from)} to ${at(w.to)}") }
-
 @Composable
 fun Card(modifier: Modifier = Modifier, title: String? = null, glass: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -283,7 +283,7 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
             Card(Modifier.fillMaxWidth(), t("${ds.size} Tage", "${ds.size} days"), glass) {
                 val lo = ds.minOf { it.min }; val hi = ds.maxOf { it.max }; val s = max(1.0, hi - lo)
                 ds.forEachIndexed { i, x ->
-                    val date = f.date(x.time)
+                    val date = f.day(x.time)
                     Column(Modifier.animateContentSize()) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = t("Tagesverlauf", "Hourly")) { day = if (day == i) -1 else i }.heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(dayName(date, f.date(time)) + if (i > 0) " ${dayNumber(date)}" else "", color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
@@ -294,10 +294,10 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
                             Text(u.temp(x.max), color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.widthIn(min = 34.dp))
                         }
                         if (day == i) Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                            val from = if (i == 0) f.hourAt(time) else f.hours.indexOfFirst { it.time >= x.time }
+                            val from = if (i == 0) f.hourAt(time) else f.hours.indexOfFirst { f.date(it.time) == date }
                             val left24 = if (from < 0) 0 else f.hours.drop(from).takeWhile { f.date(it.time) == date }.size
                             if (left24 >= 6) Painted(curveText(f, from, u), Modifier.fillMaxWidth().aspectRatio(340 / 118f)) { c, w, h -> Draw.curve(c, w, h, f, from, look, left24) }
-                            Text(listOf(kindName(x.code), t("Niederschlag ${u.rain(x.rain)}", "Precipitation ${u.rain(x.rain)}"), t("Böen ${u.wind(x.gust)}", "Gusts ${u.wind(x.gust)}"), t("Sonne ${u.hours(x.sun)}", "Sunshine ${u.hours(x.sun)}"), "UV ${u.plain(x.uv)}", "${f.hm(x.sunrise)} – ${f.hm(x.sunset)}").joinToString(" · "), color = dim, fontSize = 13.sp, lineHeight = 19.sp)
+                            Text(listOf(kindName(x.code), t("Niederschlag ${u.rain(x.rain)}", "Precipitation ${u.rain(x.rain)}"), t("Böen ${u.wind(x.gust)}", "Gusts ${u.wind(x.gust)}"), t("Sonne ${u.hours(x.sun)}", "Sunshine ${u.hours(x.sun)}"), "UV ${u.plain(x.uv)}", f.sunText(x).joinToString(" – ")).joinToString(" · "), color = dim, fontSize = 13.sp, lineHeight = 19.sp)
                         }
                     }
                 }
@@ -317,9 +317,9 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
             }
             Card(Modifier.fillMaxWidth(), t("Sonne und Mond", "Sun and moon"), glass) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Value(t("Aufgang", "Sunrise"), f.hm(d.sunrise), ink, dim); Value(t("Untergang", "Sunset"), f.hm(d.sunset), ink, dim); Value(t("Sonnenschein", "Sunshine"), u.hours(d.sun), ink, dim); Value(t("UV heute", "UV today"), "${u.plain(d.uv)}, ${uvName(d.uv)}", ink, dim) }
+                    Column(Modifier.weight(1f)) { val s = f.sunText(d); if (s.size == 2) { Value(t("Aufgang", "Sunrise"), s[0], ink, dim); Value(t("Untergang", "Sunset"), s[1], ink, dim) } else Value(t("Sonne", "Sun"), s[0], ink, dim); Value(t("Sonnenschein", "Sunshine"), u.hours(d.sun), ink, dim); Value(t("UV heute", "UV today"), "${u.plain(d.uv)}, ${uvName(d.uv)}", ink, dim) }
                     val m = moonPhase(time)
-                    Column(Modifier.padding(start = 16.dp).widthIn(max = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) { Painted("", Modifier.size(64.dp)) { c, w, h -> Draw.moon(c, w, h, m, look) }; Text(moonName(m), color = dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
+                    Column(Modifier.padding(start = 16.dp).widthIn(max = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) { Painted("", Modifier.size(64.dp)) { c, w, h -> Draw.moon(c, w, h, m, look, p.lat < 0) }; Text(moonName(m), color = dim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
                 }
                 GoldenLines(p, f, time, ink)
             }
@@ -369,11 +369,11 @@ private fun Models(p: Place, f: Forecast, glass: Boolean, look: Look) {
         else if (bad) { Text(t("Der Vergleich ließ sich nicht laden.", "Couldn't load the comparison."), color = dim, fontSize = 14.sp); Spacer(Modifier.height(8.dp)); GimboPill(t("Nochmal versuchen", "Try again"), ink) { bad = false } }
         else data?.let { m ->
             val colors = listOf(0xFFFFC21A, 0xFF6CC3EF, 0xFFFF8A65, 0xFFA5C687, 0xFFC7A6FF).map { it.toInt() }; val all = m.values.flatten(); val lo = all.minOf { it.third }; val hi = all.maxOf { it.second }; val times = all.map { it.first }.distinct().sorted()
-            val text = times.joinToString(". ") { x -> val v = all.filter { it.first == x }.map { it.second }; dayName(f.date(x), f.date(nowSec())) + " " + look.units.temp(v.min()) + " / " + look.units.temp(v.max()) }
+            val text = times.joinToString(". ") { x -> val v = all.filter { it.first == x }.map { it.second }; dayName(f.day(x), f.date(nowSec())) + " " + look.units.temp(v.min()) + " / " + look.units.temp(v.max()) }
             Painted(t("Höchstwerte der Modelle, von bis. ", "Range of model highs. ") + text, Modifier.fillMaxWidth().height(150.dp)) { c, w, h ->
                 val d = h / 150; fun y(v: Double) = (12 * d + (hi - v) / max(1.0, hi - lo) * 100 * d).toFloat()
                 val step = w / times.size; val k = Draw.ink(look, 12f * d, look.dim(.85f), align = android.graphics.Paint.Align.CENTER)
-                times.forEachIndexed { i, x -> val cx = step * (i + .5f); c.drawText(dayName(f.date(x), f.date(Demo.now())).take(if (step < 44 * d) 2 else 9), cx, 143 * d, k)
+                times.forEachIndexed { i, x -> val cx = step * (i + .5f); c.drawText(dayName(f.day(x), f.date(Demo.now())).take(if (step < 44 * d) 2 else 9), cx, 143 * d, k)
                     m.values.forEachIndexed { j, l -> l.firstOrNull { it.first == x }?.let { v -> val px = cx + (j - (m.size - 1) / 2f) * 5.5f * d; c.drawLine(px, y(v.second), px, y(v.third), Draw.pen(look, colors[j % 5], 3.6f * d)) } } }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) { m.keys.forEachIndexed { j, k -> Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).clip(CircleShape).background(Color(colors[j % 5]))); Text(modelName(k), color = dim, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp)) } } }

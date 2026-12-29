@@ -153,7 +153,7 @@ fun Travel(close: () -> Unit) {
         Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = close), Alignment.Center) { Icon(Ic.Back, t("Zurück", "Back"), tint = c.onSurface) }; Text(t("Reiseansicht", "Travel view"), color = c.onSurface, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp)) }
         if (list.isEmpty()) return@Column
         // Nach Datum ausrichten: Orte in anderen Zeitzonen können schon einen Tag weiter sein
-        val start = list.minOf { (_, f) -> f.date(now) }; val dates = (0L..9L).map { start.plusDays(it) }; val days = list.map { (_, f) -> dates.map { d -> f.days.firstOrNull { f.date(it.time) == d } } }
+        val start = list.minOf { (_, f) -> f.date(now) }; val dates = (0L..9L).map { start.plusDays(it) }; val days = list.map { (_, f) -> dates.map { d -> f.days.firstOrNull { f.day(it.time) == d } } }
         val top = dates.indices.map { i -> days.indices.filter { days[it][i] != null }.maxByOrNull { Ideas.travel(days[it][i]!!) } }
         Text(t("Markiert ist je Tag der Ort mit dem schönsten Wetter: warm, trocken, sonnig.", "Each day the place with the nicest weather is marked: warm, dry, sunny."), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 6.dp, bottom = 10.dp))
         val across = rememberScrollState()

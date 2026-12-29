@@ -92,7 +92,7 @@ object Store {
     private fun build(o: JSONObject): Report {
         val f = Forecast.parse(o.getJSONObject("fc"))
         val near = o.optJSONArray("near")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> x.getLong(0) to x.getDouble(1) } } }
-        val fc = if (near.isNullOrEmpty()) f else Forecast(f.now, f.hours, f.days, near + f.quarters.filter { it.first >= near.last().first + 900 }, f.offset, f.elevation)
+        val fc = if (near.isNullOrEmpty()) f else Forecast(f.now, f.hours, f.days, near + f.quarters.filter { it.first >= near.last().first + 900 }, f.offset, f.elevation, f.zone)
         return Report(fc, runCatching { Forecast.parseAir(o.getJSONObject("air")) }.getOrNull(), o.optJSONObject("warn")?.let(::warningsOf), o.getLong("at"),
             o.optJSONObject("year")?.let { Past(it.optString("date"), it.optDouble("max"), it.optDouble("min"), it.optDouble("rain"), it.optInt("code")) }, if (o.has("flash")) o.getDouble("flash") else null)
     }

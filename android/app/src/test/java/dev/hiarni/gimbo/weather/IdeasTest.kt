@@ -52,6 +52,8 @@ class IdeasTest {
         assertNull(Ideas.best(Ideas.Plan.WASH, fc { _, h -> h.copy(rain = 2.0, chance = 95.0) }, at(9)))
         val s = Ideas.best(Ideas.Plan.STARS, fc(), at(9))!!; assertTrue(f.clock(s.from) >= 18 || f.clock(s.from) <= 4); assertTrue(s.why.contains("Wolken"))
         // Läuft das beste Fenster schon, beginnt es jetzt und nicht in der Vergangenheit
+        // Fünf Minuten Rest einer Stunde sind kein Zeitfenster
+        for (p in Ideas.Plan.entries) Ideas.best(p, fc(), at(9) + 3300)?.let { assertTrue(it.to - it.from >= p.hours * 3600 - 1800) }
         for (p in Ideas.Plan.entries) Ideas.best(p, fc(), at(9) + 1500)?.let { assertTrue(it.from >= at(9) + 1500) }
     }
     @Test fun sun_and_golden_hour() {

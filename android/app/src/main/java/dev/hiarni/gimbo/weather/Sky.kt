@@ -33,7 +33,7 @@ object Sky {
         val (_, day) = arcOf(hour, rise, set)
         fun rel(h: Double) = ((h - rise) % 24 + 24) % 24
         val len = rel(set); val h = rel(hour)
-        val p = if (rise == set) (if (day) DAY else NIGHT) else {
+        val p = if (rise == set || set - rise >= 24) (if (day) DAY else NIGHT) else {
             val d = min(1.8, len / 3)
             val keys = listOf(0.0 to DAWN, d to DAY, len - d to DAY, max(len - .3, d) to DUSK, len + .4 to DUSK, len + 1.6 to NIGHT, 24 - 1.3 to NIGHT, 24.0 to DAWN).sortedBy { it.first }
             val i = (keys.indexOfLast { it.first <= h }).coerceIn(0, keys.size - 2)

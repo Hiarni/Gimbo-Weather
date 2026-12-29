@@ -103,7 +103,7 @@ object Widgets {
         if (k == WidgetKind.RADAR) { g.save(); g.clipPath(round); place(l)?.let { radar(c, g, it, fw, fh, s, u) } ?: g.drawColor(0xFF0A1F2C.toInt()); g.restore(); return smooth(b, round, s) }
         when (l.ground) {
             "dark", "light" -> g.drawPath(round, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ((l.opacity * 255 / 100) shl 24) or if (l.ground == "dark") 0x0B1A24 else 0xFFFFFF })
-            "sky" -> { g.save(); g.clipPath(round); val f = r?.forecast; if (f != null) { val x = f.days[f.today(now)]; Sky.paint(g, fw, fh, f.clock(now), f.clock(x.sunrise), f.clock(x.sunset), Kind.of(f.at(now).code)) } else g.drawColor(0xFF0A2742.toInt()); g.restore() }
+            "sky" -> { g.save(); g.clipPath(round); val f = r?.forecast; if (f != null) { val x = f.days[f.today(now)]; val (up, down) = f.sun(x); Sky.paint(g, fw, fh, f.clock(now), up, down, Kind.of(f.at(now).code)) } else g.drawColor(0xFF0A2742.toInt()); g.restore() }
         }
         if (k == WidgetKind.CLOCK) return if (l.ground == "sky") smooth(b, round, s) else b
         val pad = if (l.ground == "none") 4f else 12f; val f = l.scale / 100f; val iw = (fw - 2 * pad) * f; val ih = (fh - 2 * pad) * f

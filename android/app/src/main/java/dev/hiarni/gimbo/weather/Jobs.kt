@@ -81,7 +81,7 @@ object Notes {
     fun check(c: Context, p: Place, r: Report, s: Settings) {
         val now = nowSec(); val pr = Store.prefs; val f = r.forecast; val u = Units(s)
         if (s.notifyWarn) { val key = "warned" + p.id; val seen = pr.getStringSet(key, emptySet())!!; val new = fresh(r.warnings, s.warnLevel, seen, now)
-            for (w in new) show(c, WARN, (p.id + w.id).hashCode(), "${w.title}: ${p.name}", t("Von ${stamp(w.from, now, f.offset)} bis ${stamp(w.to, now, f.offset)}", "From ${stamp(w.from, now, f.offset)} to ${stamp(w.to, now, f.offset)}") + "\n" + w.text.take(600), "home", p.id)
+            for (w in new) show(c, WARN, (p.id + w.id).hashCode(), "${w.title}: ${p.name}", t("Von ${stamp(w.from, now, f.off(w.from))} bis ${stamp(w.to, now, f.off(w.to))}", "From ${stamp(w.from, now, f.off(w.from))} to ${stamp(w.to, now, f.off(w.to))}") + "\n" + w.text.take(600), "home", p.id)
             // Nur noch gültige merken, damit die Liste nicht wächst; ohne Auskunft bleibt sie
             if (r.warnings != null) { val valid = r.warnings.list.map { it.id }.toSet(); pr.edit().putStringSet(key, (seen + new.map { it.id }).filter { it in valid }.toSet()).apply() } }
         val main = p.id == Store.places.value.getOrNull(Store.current.value)?.id; if (!main) return
