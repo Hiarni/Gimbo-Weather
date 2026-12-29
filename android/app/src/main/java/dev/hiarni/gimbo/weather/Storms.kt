@@ -146,7 +146,10 @@ object Storms {
     }
 }
 
-object StormMemory { /** Sturmkarte bildfüllend offen: Leisten dunkel. */ var full by mutableStateOf(false); var live: List<Storm>? = null; var at = 0L }
+object StormMemory { /** Sturmkarte bildfüllend offen: Leisten dunkel. */ var full by mutableStateOf(false); var live: List<Storm>? = null; var at = 0L
+    /** Offene Zugbahn: gewählter Zeitpunkt (−1 noch keiner) und Ausschnitt. Bleibt beim Drehen, obwohl das Querformat anders aufgebaut ist. */
+    class View(val id: String, val m: MapState) { var pick by mutableIntStateOf(-1); var seen = 0 }
+    var view: View? = null }
 
 @Composable
 fun StormScreen(bottom: Dp) {
@@ -160,10 +163,10 @@ fun StormScreen(bottom: Dp) {
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val storm = picked?.let { id -> live?.firstOrNull { it.id == id } ?: archive.firstOrNull { it.id == id } }
     val full = storm != null && !LocalWide.current; DisposableEffect(full) { StormMemory.full = full; onDispose { StormMemory.full = false } }
-    androidx.activity.compose.BackHandler(storm != null && !LocalWide.current) { picked = null }
-    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { bad = false; again++ }) { picked = it } }
+    androidx.activity.compose.BackHandler(storm != null && !LocalWide.current) { StormMemory.view = null; picked = null }
+    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { bad = false; again++ }) { StormMemory.view = null; picked = it } }
     if (LocalWide.current) Row(Modifier.fillMaxSize()) { list(Modifier.width(340.dp)); Box(Modifier.weight(1f)) { val s = storm ?: active.firstOrNull() ?: archive.firstOrNull(); if (s != null) key(s.id) { StormMap(s, bottom, null) } } }
-    else if (storm != null) key(storm.id) { StormMap(storm, bottom) { picked = null } } else list(Modifier.fillMaxSize())
+    else if (storm != null) key(storm.id) { StormMap(storm, bottom) { StormMemory.view = null; picked = null } } else list(Modifier.fillMaxSize())
 }
 
 @Composable
@@ -202,12 +205,10 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     val u = Units(Store.settings.value)
     var bad by remember { mutableStateOf(false) }
     val s by produceState(base) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Storms.detail(base) }.getOrNull() }; if (x == null) bad = true else value = x } }
-    // Gewählter Zeitpunkt und Ausschnitt überstehen das Drehen; −1 heißt: noch nichts gewählt
-    var pick by rememberSaveable { mutableIntStateOf(-1) }; var seen by rememberSaveable { mutableIntStateOf(0) }
-    val i = (if (pick >= 0) pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
+    val first = base.track.maxBy { it.wind }; val view = remember { StormMemory.view?.takeIf { it.id == base.id } ?: StormMemory.View(base.id, MapState(first.lat, first.lon, 4.6)).also { StormMemory.view = it } }; val m = view.m
+    val i = (if (view.pick >= 0) view.pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
     val a = s.track[i]
-    val m = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver({ listOf(Mercator.lat(it.y), Mercator.lon(it.x), it.z) }, { MapState(it[0], it[1], it[2]) })) { MapState(a.lat, a.lon, 4.6) }
-    LaunchedEffect(s) { if (s.track.size > seen) { seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
+    LaunchedEffect(s) { if (s.track.size > view.seen) { view.seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
     val day = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).toLocalDate(); val fresh = nowSec() - a.time < 12 * 3600; val shot = minOf(day, LocalDate.now(ZoneOffset.UTC).minusDays(1))
     // Laufende Stürme im Wetterbild von jetzt, vergangene im Tagesfoto ihres Tages
     val look = remember(shot, fresh, a.forecast) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
@@ -234,7 +235,7 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
                     Store.places.value.getOrNull(Store.current.value)?.let { p -> Stat(Units(Store.settings.value).distance(Storms.km(a.lat, a.lon, p.lat, p.lon) * 1000), t("bis ${p.name}", "to ${p.name}")) }
                 }
                 val label = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern(t("d. MMMM yyyy, HH:mm", "MMMM d, yyyy, HH:mm"), words())) + " UTC"
-                if (s.track.size > 1) Slider(i.toFloat(), { pick = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
+                if (s.track.size > 1) Slider(i.toFloat(), { view.pick = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(Storms.color(a.cat)), inactiveTrackColor = Color.White.copy(alpha = .22f)))
                 Text(label, color = Color.White, fontSize = 14.sp)
                 Text(if (bad) t("Die Zugbahn ist gerade nicht erreichbar.", "The track is currently unreachable.") else if (look[0].id.startsWith("photo")) t("Tagesfoto: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, aufgenommen mittags. Bahn: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}", "Day photo: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, taken around noon. Track: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}") else t("Satellit: EUMETSAT, NASA. Bahn und Kegel: GDACS", "Satellite: EUMETSAT, NASA. Track and cone: GDACS"), color = Color.White.copy(alpha = .62f), fontSize = 11.sp)

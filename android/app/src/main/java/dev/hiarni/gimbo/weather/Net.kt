@@ -113,9 +113,10 @@ object Net {
 
     internal enum class Service { ZAMG, DWD, NWS, METEOALARM }
 
-    /** Zuständige Dienste, der wahrscheinlichste zuerst. Das Land eines Standorts stammt vom nächsten größeren Ort und kann an der Grenze falsch sein. */
+    /** Zuständige Dienste, der wahrscheinlichste zuerst. Das Land eines Standorts oder Kartenpunkts stammt vom nächsten größeren Ort und kann an der Grenze falsch sein. */
     internal fun services(p: Place): List<Service> {
-        val alps = p.lat in 46.3..49.1 && p.lon in 9.4..17.3; val unsure = p.gps || p.country.isEmpty(); val out = mutableListOf<Service>()
+        // „m…“ ist ein auf der Karte gewählter Punkt, auch sein Land ist nur vermutet
+        val alps = p.lat in 46.3..49.1 && p.lon in 9.4..17.3; val unsure = p.gps || p.country.isEmpty() || p.id.startsWith("m"); val out = mutableListOf<Service>()
         if (alps && (p.country == "AT" || unsure)) out += Service.ZAMG
         if (p.country == "DE" || (unsure && p.lat in 47.2..55.1 && p.lon in 5.8..15.1)) out += Service.DWD
         if (p.country in METEOALARM || (unsure && p.lat in 45.8..47.9 && p.lon in 5.9..10.6)) out += Service.METEOALARM

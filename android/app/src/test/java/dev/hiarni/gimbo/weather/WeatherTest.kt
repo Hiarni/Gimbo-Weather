@@ -106,7 +106,7 @@ class WeatherTest {
         val none = Warnings(emptyList(), false); val some = Warnings(emptyList(), true)
         val davos = p(46.8, 9.83, "CH"); assertEquals(listOf(Net.Service.ZAMG, Net.Service.METEOALARM), Net.services(davos)); assertEquals(listOf(Net.Service.ZAMG, Net.Service.DWD), Net.services(p(48.14, 11.58, "DE")))
         // Lörrach: nächster größerer Ort ist Basel, zuständig ist der DWD. Umgekehrt ebenso
-        assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.61, 7.66, "CH"))); assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.56, 7.7, "DE")))
+        assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.61, 7.66, "CH"))); assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.56, 7.7, "DE"))); assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(Place("m47.61,7.66", "x", 47.61, 7.66, "CH")))
         assertEquals(listOf(Net.Service.ZAMG), Net.services(p(48.2, 16.37, "AT", false))); assertEquals(listOf(Net.Service.METEOALARM), Net.services(p(46.8, 9.83, "CH", false))); assertTrue(Net.services(p(35.0, 139.0, "JP")).isEmpty())
         assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(404) else some }); val storm = Warnings(listOf(Warning("a", "Wind", 2, 0, 9, "", "")), true)
         assertSame(storm, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else storm })

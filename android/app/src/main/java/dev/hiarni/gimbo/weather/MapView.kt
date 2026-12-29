@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -134,7 +135,8 @@ fun WeatherMap(m: MapState, look: MapLook, modifier: Modifier = Modifier, units:
             }
         }
     }
-    Canvas(modifier.semantics { contentDescription = description }.then(gestures)) {
+    // Begrenzen: drawColor füllt sonst auch die Leiste daneben
+    Canvas(modifier.clipToBounds().semantics { contentDescription = description }.then(gestures)) {
         Tiles.version; tick.longValue; clock
         val first = m.w == 0f; m.w = size.width; m.h = size.height; m.density = density
         if (first || m.h / 2 / m.world > .5) m.clamp()
