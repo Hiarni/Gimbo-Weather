@@ -50,7 +50,12 @@ class RunsTest {
 
     @Test fun trip_is_due_once_every_morning() { val z = ZoneId.of("Europe/Vienna"); fun at(d: Int, h: Int, m: Int = 0) = ZonedDateTime.of(2026, 12, d, h, m, 0, 0, z)
         val pack = at(28, 14).toEpochSecond(); assertFalse(Pocket.due(pack, at(29, 2), 6)); assertFalse(Pocket.due(pack, at(29, 5, 29), 6)); assertTrue(Pocket.due(pack, at(29, 5, 30), 6))
-        assertFalse(Pocket.due(at(29, 5, 40).toEpochSecond(), at(29, 23), 6)); assertTrue(Pocket.due(0, at(29, 12), 6)) }
+        assertFalse(Pocket.due(at(29, 5, 40).toEpochSecond(), at(29, 23), 6)); assertTrue(Pocket.due(0, at(29, 12), 6)); assertTrue(Pocket.due(at(31, 12).toEpochSecond(), at(29, 12), 6)) } // Uhr war vorgestellt
+    private fun pack(at: Long) = Pocket.box(47.26, 11.39).let { b -> Pocket.Pack("Innsbruck", 47.26, 11.39, at, Grid(b[0], b[1], b[2], b[3], listOf(now, now + 3600), emptyMap())) }
+    @Test fun trip_belongs_to_a_place_that_may_wobble() { val p = { lat: Double, lon: Double -> Place("gps", "x", lat, lon) }; assertTrue(pack(now).of(p(47.27, 11.38))); assertFalse(pack(now).of(p(48.21, 16.37))); assertFalse(pack(now).of(p(47.26, 11.6))) }
+    @Test fun trip_fills_what_the_newer_map_lacks() { val k = pack(now); val x = Mercator.x(11.39); val y = Mercator.y(47.26); val vx = Mercator.x(16.37); val vy = Mercator.y(48.21)
+        val vienna = Grid(vx - .001, vy - .001, vx + .001, vy + .001, listOf(now), emptyMap()); val here = Grid(x - .001, y - .001, x + .001, y + .001, listOf(now), emptyMap())
+        assertTrue(k.beats(null, 0, vx, vy)); assertTrue(k.beats(vienna, now + 3600, x, y)); assertFalse(k.beats(here, now + 3600, x, y)); assertTrue(k.beats(here, now - 3600, x, y)); assertFalse(k.beats(vienna, now - 3600, vx, vy)) }
     @Test fun trip_box_and_tiles() { val b = Pocket.box(47.26, 11.39); val km = (b[2] - b[0]) * 40075 * Math.cos(Math.toRadians(47.26)); assertEquals(500.0, km, 1.0); assertTrue(Pocket.tiles(b, 5).size in 1..4); assertTrue(Pocket.tiles(b, 6).size in 4..9)
         val east = Pocket.tiles(Pocket.box(-17.0, 179.9), 6); assertTrue(east.all { it[1] in 0..63 }); assertTrue(east.any { it[1] == 63 } && east.any { it[1] == 0 }); assertTrue(Pocket.tiles(Pocket.box(89.0, 0.0), 5).all { it[2] in 0..31 }) }
     @Test fun trip_pack_survives() { val t = (0..48).map { now + it * 3600L }; val f = listOf("temp", "rain", "press", "u", "v").withIndex().associate { (n, k) -> k to Array(49) { h -> FloatArray(121) { n * 1000f + h + it / 121f } } }

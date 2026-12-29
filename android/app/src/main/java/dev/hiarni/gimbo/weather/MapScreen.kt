@@ -113,8 +113,8 @@ fun MapScreen(bottom: Dp) {
         val rw = (hw * 1.45).coerceAtMost(.5)
         while (true) { life.seen(); gridBusy = true
             val x = try { withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() } } finally { gridBusy = false }
-            val kept = if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
-            if (kept != null && (grid == null || MapMemory.gridAt <= kept.at || nowSec() - MapMemory.gridAt > 6 * 3600)) { grid = kept.grid; MapMemory.grid = kept.grid; MapMemory.gridAt = kept.at }
+            val kept = if (x == null && !Pocket.online(ctx)) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
+            if (kept != null && kept.beats(grid, MapMemory.gridAt, m.x, m.y)) { grid = kept.grid; MapMemory.grid = kept.grid; MapMemory.gridAt = kept.at }
             gridBad = x == null && kept == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); break }
             delay(30_000) }
     }

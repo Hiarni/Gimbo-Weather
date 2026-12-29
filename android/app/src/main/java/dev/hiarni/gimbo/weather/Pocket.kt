@@ -27,7 +27,10 @@ object Pocket {
     class Pack(val name: String, val lat: Double, val lon: Double, val at: Long, val grid: Grid, val radarAt: Long = 0, val radar: String = "", val dwd: Boolean = false) {
         val until get() = grid.times.last()
         val past: List<Frame> by lazy { if (radar.isEmpty()) emptyList() else runCatching { shots(radar) }.getOrDefault(emptyList()) }
-        fun of(p: Place) = lat == p.lat && lon == p.lon
+        /** Derselbe Ort. Der eigene Standort springt oft um einen Kilometer, bei 250 km Umkreis zählt das nicht. */
+        fun of(p: Place) = kotlin.math.abs(lat - p.lat) < .1 && kotlin.math.abs(lon - p.lon) < .15
+        /** Zeigt dieser Vorrat an der Stelle [x], [y] mehr als [g], geladen um [at]? */
+        fun beats(g: Grid?, at: Long, x: Double, y: Double) = g == null || grid.has(x, y) && (at <= this.at || !g.has(x, y))
         /** Dieselbe Karte mit neuen Bildern. */
         fun with(at: Long, list: String, dwd: Boolean) = Pack(name, lat, lon, this.at, grid, at, list, dwd)
     }
@@ -42,7 +45,7 @@ object Pocket {
     private fun file(c: Context) = AtomicFile(File(c.filesDir, "trip.bin"))
 
     /** Liest den gespeicherten Stand (blockiert). */
-    fun init(c: Context) = synchronized(lock) { if (!read) { read = true; pack = runCatching { decode(file(c).readFully()) }.getOrNull() } }
+    fun init(c: Context) { if (!read) synchronized(lock) { if (!read) { pack = runCatching { decode(file(c).readFully()) }.getOrNull(); read = true } } }
     private fun save(c: Context, p: Pack) { val f = file(c); val o = f.startWrite(); try { o.write(encode(p)); f.finishWrite(o); pack = p } catch (e: Exception) { f.failWrite(o); throw e } }
     fun clear(c: Context) = synchronized(lock) { read = true; file(c).delete(); pack = null }
     /** Der Kartenspeicher ist leer: Bilder sind keine mehr da. */
@@ -67,7 +70,7 @@ object Pocket {
     internal fun tiles(b: DoubleArray, z: Int): List<IntArray> { val n = 1 shl z; return ((b[1] * n).toInt()..(b[3] * n).toInt().coerceAtMost(n - 1)).flatMap { y -> (Math.floor(b[0] * n).toInt()..Math.floor(b[2] * n).toInt()).map { x -> intArrayOf(z, Math.floorMod(x, n), y) } } }
 
     /** Fällig ist einmal je Morgen, ab einer halben Stunde vor dem Aufstehen ([hour]), und bei einem anderen Ort. */
-    internal fun due(at: Long, now: ZonedDateTime, hour: Int): Boolean { val m = now.toLocalDate().atTime(hour, 0).atZone(now.zone).minusMinutes(30); val last = if (m.isAfter(now)) m.minusDays(1) else m; return at < last.toEpochSecond() }
+    internal fun due(at: Long, now: ZonedDateTime, hour: Int): Boolean { val m = now.toLocalDate().atTime(hour, 0).atZone(now.zone).minusMinutes(30); val last = if (m.isAfter(now)) m.minusDays(1) else m; return at < last.toEpochSecond() || at > now.toEpochSecond() }
 
     fun online(c: Context) = c.getSystemService(ConnectivityManager::class.java).let { m -> m.getNetworkCapabilities(m.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true }
 
