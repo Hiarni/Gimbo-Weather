@@ -125,11 +125,16 @@ object Storms {
     private val line by lazy { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND } }
     private val fill by lazy { Paint(Paint.ANTI_ALIAS_FLAG) }
 
+    /** Rückt [v] um ganze Weltbreiten so nah wie möglich an [prev]. */
+    internal fun sameWorld(prev: Float, v: Float, world: Double): Float = v + (Math.round((prev - v) / world) * world).toFloat()
+    /** Tag des Tagesfotos zu einem Zeitpunkt: das von heute gibt es erst morgen. */
+    internal fun photoDay(time: Long, now: Long): LocalDate = minOf(LocalDate.ofEpochDay(Math.floorDiv(time, 86400L)), LocalDate.ofEpochDay(Math.floorDiv(now, 86400L) - 1))
+
     fun draw(c: Canvas, m: MapState, s: Storm, i: Int, seconds: Float, still: Boolean) {
         val d = m.density; fun x(lon: Double) = m.sx(Mercator.x(lon))
         fun y(lat: Double) = m.sy(Mercator.y(lat))
         // Jeder Punkt in derselben Welt wie der vorige, sonst zieht ein Strich quer durchs Bild
-        fun near(prev: Float, lon: Double): Float { val v = x(lon); return v + (Math.round((prev - v) / m.world) * m.world).toFloat() }
+        fun near(prev: Float, lon: Double) = sameWorld(prev, x(lon), m.world.toDouble())
         for (r in s.cone) { val p = Path(); var last = 0f; r.forEachIndexed { k, q -> if (k == 0) { last = x(q[0]); p.moveTo(last, y(q[1])) } else { last = near(last, q[0]); p.lineTo(last, y(q[1])) } }; p.close(); fill.color = 0x55FFFFFF; c.drawPath(p, fill); line.color = 0x99FFFFFF.toInt(); line.strokeWidth = d; line.pathEffect = null; c.drawPath(p, line) }
         line.strokeWidth = 2.6f * d
         for (k in 1 until s.track.size) { val a = s.track[k - 1]; val b = s.track[k]; line.color = if (b.forecast) -1 else color(b.cat); line.pathEffect = if (b.forecast) DashPathEffect(floatArrayOf(4 * d, 6 * d), 0f) else null; val from = x(a.lon); c.drawLine(from, y(a.lat), near(from, b.lon), y(b.lat), line) }
@@ -210,7 +215,7 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     val i = (if (view.pick >= 0) view.pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
     val a = s.track[i]
     LaunchedEffect(s) { if (s.track.size > view.seen) { view.seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
-    val day = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).toLocalDate(); val fresh = nowSec() - a.time < 12 * 3600; val shot = minOf(day, LocalDate.now(ZoneOffset.UTC).minusDays(1))
+    val fresh = nowSec() - a.time < 12 * 3600; val shot = Storms.photoDay(a.time, nowSec())
     // Laufende Stürme im Wetterbild von jetzt, vergangene im Tagesfoto ihres Tages
     val look = remember(shot, fresh, a.forecast) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
     val still = !Store.settings.value.motion

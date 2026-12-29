@@ -80,4 +80,10 @@ class IdeasTest {
     @Test fun travel_prefers_warm_and_dry() { val d = real.days[1]; assertTrue(Ideas.travel(d.copy(max = 25.0, rain = 0.0, sun = 36000.0)) > Ideas.travel(d.copy(max = 25.0, rain = 9.0, sun = 3600.0))); assertTrue(Ideas.travel(d.copy(max = 2.0, rain = 0.0, sun = 36000.0)) < Ideas.travel(d.copy(max = 25.0, rain = 2.0, sun = 18000.0))) }
     @Test fun units_height() { assertEquals("1650 m", Units(Settings()).height(1648.0)); assertEquals("0 m", Units(Settings()).height(0.0)); assertEquals("5400 ft", Units(Settings(wind = "mph")).height(1648.0)) }
     @Test fun hidden_cards_survive() { val s = Settings(hide = listOf("aurora", "air"), notifyFlash = true); assertEquals(s, Settings.of(JSONObject(s.json().toString()))) }
+    @Test fun aurora_tonight_is_not_hidden_by_a_stronger_night() {
+        val f = Forecast.parse(JSONObject(res("fc.json"))); val now = f.days[0].sunset
+        val kp = (0..23).map { now + it * 10800 to if (it < 4) 7.5 else if (it in 8..12) 9.0 else 2.0 }
+        assertTrue(Ideas.aurora(kp, f, now, 48.21, 16.37)!!.time > now + 12 * 3600) // die ganze Vorhersage nennt morgen
+        val a = Ideas.tonight(kp, f, now, 48.21, 16.37)!!; assertEquals(1, a.level); assertTrue(a.time - now < 12 * 3600)
+    }
 }

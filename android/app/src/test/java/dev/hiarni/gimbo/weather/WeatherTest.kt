@@ -263,4 +263,17 @@ class WeatherTest {
         assertEquals(own, Net.merge(own, emptyList()))
         assertEquals(listOf("de"), Net.languages("de")); assertEquals(listOf("en", "de"), Net.languages("en")); assertEquals(listOf("en", "de", "fr"), Net.languages("fr"))
     }
+    @Test fun light_snow_falls_in_flakes() {
+        val base = (0..30).map { hour(it * 3600L) }; fun with(code: Int, vararg at: Int) = of((0..23).map { it * 900L to 0.0 }, base.mapIndexed { i, h -> if (i in at) h.copy(code = code) else h })
+        assertEquals("Höchstens ein paar Flocken", with(71, 3, 4).rainText(100)); assertEquals("Höchstens ein paar Tropfen", with(61, 3).rainText(100))
+    }
+    @Test fun storm_track_stays_in_one_world() {
+        val world = 1000.0
+        assertEquals(-20f, Storms.sameWorld(10f, 980f, world), .01f); assertEquals(1010f, Storms.sameWorld(990f, 10f, world), .01f); assertEquals(300f, Storms.sameWorld(250f, 300f, world), 0f)
+        assertEquals(5020f, Storms.sameWorld(5000f, 20f, world), .01f)
+    }
+    @Test fun storm_photo_shows_its_own_date() {
+        val now = isoSec("2026-09-10T15:00:00Z")
+        assertEquals("2026-09-09", Storms.photoDay(now - 3600, now).toString()); assertEquals("2026-09-04", Storms.photoDay(isoSec("2026-09-04T18:00:00Z"), now).toString())
+    }
 }

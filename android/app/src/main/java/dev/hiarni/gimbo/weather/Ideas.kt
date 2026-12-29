@@ -140,6 +140,8 @@ object Ideas {
             val edge = 66.5 - 2 * k; Aurora(if (m >= edge) 2 else if (m >= edge - 5) 1 else 0, dark, k, f.hours.minByOrNull { h -> abs(h.time - dark) }?.takeIf { h -> abs(h.time - dark) < 5400 }?.cloud ?: Double.NaN)
         }.maxWithOrNull(compareBy<Aurora> { it.level }.thenBy { it.cloud.isNaN() || it.cloud < 60 }.thenBy { it.kp }.thenByDescending { it.time })
     }
+    /** Nur die kommende Nacht: eine stärkere übermorgen soll die von heute nicht verdrängen. */
+    fun tonight(kp: List<Pair<Long, Double>>, f: Forecast, now: Long, lat: Double, lon: Double) = aurora(kp.filter { it.first < now + 12 * 3600 }, f, now, lat, lon)?.takeIf { it.time - now < 12 * 3600 }
     /** So hoch muss Kp steigen, damit man am Ort etwas sieht. */
     fun kpNeeded(lat: Double, lon: Double) = ((66.5 - 5 - abs(magLat(lat, lon))) / 2).coerceIn(0.0, 9.0)
 
