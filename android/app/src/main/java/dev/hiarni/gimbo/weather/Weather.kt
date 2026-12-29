@@ -66,6 +66,9 @@ data class Warning(val id: String, val title: String, val level: Int, val from: 
 /** [covered] false: für diese Gegend lassen sich amtliche Warnungen nicht auf den Ort genau zuordnen. */
 data class Warnings(val list: List<Warning>, val covered: Boolean, val source: String = "", val community: String = "")
 
+/** Ende einer Warnung, zu der der Dienst keines nennt. */
+const val OPEN = 4_102_444_800L
+
 /** Prognose eines Orts. Zeiten in Sekunden UTC, [offset] ist die Abweichung der Ortszeit beim Abruf, [zone] kennt auch die nächste Zeitumstellung. */
 class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val quarters: List<Pair<Long, Double>>, val offset: Int, val elevation: Double, val zone: ZoneId = ZoneOffset.ofTotalSeconds(offset)) {
     fun off(time: Long): Int = zone.rules.getOffset(Instant.ofEpochSecond(time)).totalSeconds
@@ -113,6 +116,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
     /** Geltungszeit einer Warnung: läuft sie schon, nur das Ende, sonst auch der Beginn; an anderen Tagen mit Wochentag. */
     fun span(w: Warning, now: Long): String { fun at(s: Long) = (if (date(s) == date(now)) "" else dayName(date(s), date(now)) + " ") + hm(s)
+        if (w.to >= OPEN) return if (w.from <= now) t("bis auf Weiteres", "until further notice") else t("ab ${at(w.from)}", "from ${at(w.from)}")
         return if (w.from <= now) t("bis ${at(w.to)}", "until ${at(w.to)}") else t("${at(w.from)} bis ${at(w.to)}", "${at(w.from)} to ${at(w.to)}") }
 
     companion object {

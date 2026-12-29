@@ -142,8 +142,8 @@ object Widgets {
 abstract class BaseWidget(private val kind: WidgetKind) : AppWidgetProvider() {
     private fun run(c: Context, ids: IntArray) {
         val done = goAsync(); val app = c.applicationContext
-        // Hier nur aus dem Speicher zeichnen, Android gibt dem Empfänger wenig Zeit. Netz und Radarbild folgen in der Aufgabe.
-        Thread { try { Store.init(app); if (kind != WidgetKind.RADAR) ids.forEach { runCatching { Widgets.update(app, it, kind) } }; Jobs.schedule(app); Jobs.once(app) } finally { done.finish() } }.start()
+        // Hier nur aus dem Speicher zeichnen, Android gibt dem Empfänger wenig Zeit. Netz und Radarbild folgen in der Aufgabe; ohne Netz käme sie nicht, dann gleich ohne Radar.
+        Thread { try { Store.init(app); if (kind != WidgetKind.RADAR || app.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null) ids.forEach { runCatching { Widgets.update(app, it, kind) } }; Jobs.schedule(app); Jobs.once(app) } finally { done.finish() } }.start()
     }
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = run(c, ids)
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = run(c, intArrayOf(id))

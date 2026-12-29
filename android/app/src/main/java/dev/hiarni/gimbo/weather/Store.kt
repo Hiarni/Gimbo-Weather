@@ -69,13 +69,16 @@ object Store {
         if (s.temp != before.temp || s.wind != before.wind || s.rain != before.rain) Widgets.updateAll(app)
     }
 
+    private val swap = Any() // Ortswechsel und Ablegen eines Abrufs nie zugleich
     fun setPlaces(list: List<Place>) {
-        val keep = places.value.getOrNull(current.value)?.id
-        places.value = list
+        val before = places.value; val keep = before.getOrNull(current.value)?.id
+        synchronized(swap) { places.value = list
+            for ((id, r) in reports.toMap()) if (list.none { it.id == id && r.near(it) }) { reports.remove(id); errors.remove(id) } }
+        // Gemeldete Warnungen gehören zum alten Punkt: Hinweise weg, Merkstand leer
+        for (p in before) if (list.none { it.id == p.id && Math.abs(it.lat - p.lat) < .05 && Math.abs(it.lon - p.lon) < .07 }) Notes.forget(app, p.id)
         select(list.indexOfFirst { it.id == keep }.coerceAtLeast(0))
         val text = JSONArray(list.map { it.json() }).toString()
         io.execute { write("places.json", text); val ids = list.map { cacheFile(it).name }; File(app.filesDir, "cache").listFiles()?.filter { it.name !in ids }?.forEach { it.delete() } }
-        for ((id, r) in reports.toMap()) { val p = list.firstOrNull { it.id == id }; if (p == null || !r.near(p)) { reports.remove(id); errors.remove(id) }; if (p == null) prefs.edit().remove("warned$id").apply() }
         Widgets.updateAll(app)
     }
 
@@ -144,12 +147,13 @@ object Store {
             flash.get()?.let { o.put("flash", it) }
             year.get()?.let { o.put("year", JSONObject().put("date", it.date).put("max", it.max).put("min", it.min).put("rain", it.rain).put("code", it.code)) }
             val r = build(o)
-            if (moved(p)) return null
-            runCatching { cacheFile(p).writeText(o.toString()) }
-            if (places.value.any { it.id == p.id }) reports[p.id] = r
-            errors.remove(p.id)
+            synchronized(swap) { if (moved(p)) return null
+                runCatching { cacheFile(p).writeText(o.toString()) }
+                if (places.value.any { it.id == p.id }) reports[p.id] = r
+                errors.remove(p.id) }
             r
         } catch (e: Exception) {
+            if (moved(p)) return null
             errors[p.id] = if (e is Net.Http) t("Der Wetterdienst antwortet nicht (${e.code})", "The weather service isn't responding (${e.code})") else t("Keine Verbindung", "No connection")
             old
         } finally { loading.remove(p.id) }
@@ -160,7 +164,7 @@ object Store {
 
     private val ui = Executors.newFixedThreadPool(3)
     fun refresh(p: Place, force: Boolean = false) = ui.execute { load(p, force); Widgets.updateAll(app) }
-    fun refreshAll(force: Boolean = false) = places.value.forEach { p -> ui.execute { load(p, force) } }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
+    fun refreshAll(force: Boolean = false) = places.value.forEach { p -> refresh(p, force) }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
 
     /** Kp-Vorhersage für Polarlichter, weltweit gleich, höchstens alle drei Stunden geladen. */
     val kp = mutableStateOf<List<Pair<Long, Double>>>(emptyList()); @Volatile private var kpAt = 0L; private val kpLock = Any() // eigene Sperre: sonst wartet init() auf das Netz
@@ -197,11 +201,16 @@ object Store {
     /** Sicherung, die in diesem Ordner schon liegt. Wirft, wenn er sich nicht lesen lässt. */
     fun backupIn(uri: String): String? = Folder(uri).let { f -> listOf(NOW, BEFORE).firstNotNullOfOrNull { n -> f.read(n)?.takeIf(::isBackup) } }
 
-    /** Tägliche Kopie in den gewählten Ordner; true, wenn geschrieben und nachgelesen. Die vorige Fassung bleibt als zweite Datei. */
-    @Synchronized fun backupToFolder(): Boolean {
-        val ok = runCatching { val f = Folder(settings.value.backupUri.ifBlank { return false }); val text = backup(); val had = runCatching { f.read(NOW) }.getOrNull()
-            if (had != null && had != text && isBackup(had)) f.write(BEFORE, had)
-            f.write(NOW, text) }.isSuccess
+    /** Schreibt [text] als neue Sicherung. Die vorige bleibt als zweite Datei, eine beim Einschalten ersetzte dauerhaft unter eigenem Namen. */
+    internal fun rotate(text: String, replaced: String?, day: String, read: (String) -> String?, write: (String, String) -> Unit) {
+        if (replaced != null) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", replaced)
+        val had = read(NOW); if (had != null && had != text && had != replaced && isBackup(had)) write(BEFORE, had)
+        write(NOW, text)
+    }
+
+    /** Tägliche Kopie in den gewählten Ordner; true, wenn geschrieben und nachgelesen. */
+    @Synchronized fun backupToFolder(replaced: String? = null): Boolean {
+        val ok = runCatching { val f = Folder(settings.value.backupUri.ifBlank { return false }); rotate(backup(), replaced, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")), f::read, f::write) }.isSuccess
         prefs.edit().putBoolean("backupFailed", !ok).apply { if (ok) putLong("backupAt", nowSec()) }.apply()
         return ok
     }

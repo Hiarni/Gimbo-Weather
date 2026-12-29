@@ -117,16 +117,16 @@ object Net {
     internal fun services(p: Place): List<Service> {
         val alps = p.lat in 46.3..49.1 && p.lon in 9.4..17.3; val unsure = p.gps || p.country.isEmpty(); val out = mutableListOf<Service>()
         if (alps && (p.country == "AT" || unsure)) out += Service.ZAMG
-        if (p.country in METEOALARM) out += Service.METEOALARM
-        else if (p.country == "DE" || (unsure && p.lat in 47.2..55.1 && p.lon in 5.8..15.1)) out += Service.DWD
-        else if (p.country in listOf("US", "PR")) out += Service.NWS
+        if (p.country == "DE" || (unsure && p.lat in 47.2..55.1 && p.lon in 5.8..15.1)) out += Service.DWD
+        if (p.country in METEOALARM || (unsure && p.lat in 45.8..47.9 && p.lon in 5.9..10.6)) out += Service.METEOALARM
+        if (p.country in listOf("US", "PR")) out += Service.NWS
         return out
     }
 
-    /** Fragt der Reihe nach. Kennt ein Dienst den Ort nicht, zählt der nächste; war einer nur gestört, gilt „nicht zuständig“ vom nächsten nicht als Auskunft. */
+    /** Fragt der Reihe nach. Kennt ein Dienst den Ort nicht, zählt der nächste; war einer nur gestört, gilt eine leere Antwort des nächsten nicht als Entwarnung. */
     internal fun warnings(p: Place, ask: (Service) -> Warnings): Warnings {
         var broken: Exception? = null
-        for (s in services(p)) try { val w = ask(s); if (w.covered) return w } catch (e: Exception) { if ((e as? Http)?.code != 404) broken = e }
+        for (s in services(p)) try { val w = ask(s); if (w.list.isNotEmpty() || (w.covered && broken == null)) return w } catch (e: Exception) { if ((e as? Http)?.code != 404) broken = e }
         broken?.let { throw it }
         return Warnings(emptyList(), false)
     }
@@ -135,7 +135,8 @@ object Net {
         Service.ZAMG -> parseZamg(json("https://warnungen.zamg.at/wsapp/api/getWarningsForCoords?lon=${p.lon}&lat=${p.lat}&lang=${t("de", "en")}"))
         Service.DWD -> parseBright(json("https://api.brightsky.dev/alerts?lat=${p.lat}&lon=${p.lon}"))
         Service.NWS -> parseNws(json("https://api.weather.gov/alerts/active?point=${p.lat},${p.lon}"))
-        Service.METEOALARM -> parseMeteoAlarm(country(METEOALARM.getValue(p.country)), p)
+        // Nur vermutet in der Schweiz: Treffer gelten, eine leere Liste sagt nichts
+        Service.METEOALARM -> parseMeteoAlarm(country(METEOALARM[p.country] ?: "switzerland"), p).let { w -> if (p.country in METEOALARM) w else Warnings(w.list, w.list.isNotEmpty(), w.source) }
     } }
 
     /** Die Landesliste ist einige MB groß: für mehrere Orte nur einmal in zehn Minuten laden. */
@@ -173,7 +174,7 @@ object Net {
     fun parseBright(o: JSONObject): Warnings = Warnings(o.optJSONArray("alerts").objects().filter(::real).map { a ->
         val l = t("de", "en")
         Warning("dwd-" + a.optString("alert_id", a.optString("id")), calm(a.optString("event_$l").ifBlank { a.optString("headline_$l") }, l == "de"),
-            when (a.optString("severity")) { "minor" -> 1; "moderate" -> 2; else -> 3 }, isoSec(a.str("onset", "effective")), a.str("expires")?.let(::isoSec) ?: (nowSec() + 86400), // ohne Ende gilt sie bis auf Weiteres
+            when (a.optString("severity")) { "minor" -> 1; "moderate" -> 2; else -> 3 }, isoSec(a.str("onset", "effective")), a.str("expires")?.let(::isoSec) ?: OPEN,
             listOf(a.optString("description_$l"), a.optString("instruction_$l")).filter { it.isNotBlank() && it != "null" }.joinToString("\n\n"), "Deutscher Wetterdienst")
     }, true, "Deutscher Wetterdienst", o.optJSONObject("location")?.optString("name").orEmpty())
 

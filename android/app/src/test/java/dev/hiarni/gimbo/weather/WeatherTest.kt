@@ -105,14 +105,17 @@ class WeatherTest {
         fun p(lat: Double, lon: Double, c: String, gps: Boolean = true) = Place("gps", "x", lat, lon, c, "", gps)
         val none = Warnings(emptyList(), false); val some = Warnings(emptyList(), true)
         val davos = p(46.8, 9.83, "CH"); assertEquals(listOf(Net.Service.ZAMG, Net.Service.METEOALARM), Net.services(davos)); assertEquals(listOf(Net.Service.ZAMG, Net.Service.DWD), Net.services(p(48.14, 11.58, "DE")))
+        // Lörrach: nächster größerer Ort ist Basel, zuständig ist der DWD. Umgekehrt ebenso
+        assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.61, 7.66, "CH"))); assertEquals(listOf(Net.Service.DWD, Net.Service.METEOALARM), Net.services(p(47.56, 7.7, "DE")))
         assertEquals(listOf(Net.Service.ZAMG), Net.services(p(48.2, 16.37, "AT", false))); assertEquals(listOf(Net.Service.METEOALARM), Net.services(p(46.8, 9.83, "CH", false))); assertTrue(Net.services(p(35.0, 139.0, "JP")).isEmpty())
-        assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(404) else some }); assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else some })
+        assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(404) else some }); val storm = Warnings(listOf(Warning("a", "Wind", 2, 0, 9, "", "")), true)
+        assertSame(storm, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else storm })
         assertFalse(Net.warnings(davos) { throw Net.Http(404) }.covered)
-        try { Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else none }; fail() } catch (e: Net.Http) { assertEquals(503, e.code) }
+        try { Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else some }; fail() } catch (e: Net.Http) { assertEquals(503, e.code) }
     }
     @Test fun missing_times_are_not_1970() {
         val now = nowSec(); val b = Net.parseBright(JSONObject("""{"alerts":[{"id":1,"severity":"moderate","event_de":"frost","event_en":"frost","headline_de":"h","headline_en":"h","description_de":"d","description_en":"d","onset":null,"effective":"2026-12-28T10:00:00+00:00","expires":null}]}""")).list.single()
-        assertEquals(isoSec("2026-12-28T10:00:00Z"), b.from); assertTrue(b.to > now)
+        assertEquals(isoSec("2026-12-28T10:00:00Z"), b.from); assertEquals(OPEN, b.to); assertEquals("bis auf Weiteres", f.span(b, now))
         val n = Net.parseNws(JSONObject("""{"features":[{"id":"a","properties":{"id":"a","event":"Wind Advisory","status":"Actual","severity":"Moderate","onset":null,"effective":"2026-12-28T10:00:00+00:00","ends":null,"expires":"2026-12-29T10:00:00+00:00"}}]}""")).list.single()
         assertEquals(isoSec("2026-12-28T10:00:00Z"), n.from); assertEquals(isoSec("2026-12-29T10:00:00Z"), n.to)
     }
@@ -218,5 +221,26 @@ class WeatherTest {
     }
     @Test fun only_own_backups_count() {
         assertTrue(Store.isBackup("""{"app":"Gimbo Weather","places":[]}""")); for (x in listOf("", "{", "{}", """{"app":"Gimbo Weather"}""", """{"app":"Andere","places":[]}""")) assertFalse(Store.isBackup(x))
+    }
+    @Test fun a_replaced_backup_is_never_lost() {
+        val files = mutableMapOf<String, String>(); fun b(n: Int) = """{"app":"Gimbo Weather","places":[],"n":$n}"""
+        val now = "Gimbo-Weather-Sicherung.json"
+        fun go(n: Int, replaced: String? = null) = Store.rotate(b(n), replaced, "2026-12-29", files::get) { k, v -> files[k] = v }
+        files[now] = b(0); go(1, b(0)); assertEquals(b(1), files[now]); for (n in 2..5) go(n)
+        assertTrue(b(0) in files.values); assertEquals(b(5), files[now]); assertTrue(b(4) in files.values); assertEquals(3, files.size)
+        go(5); assertTrue(b(4) in files.values) // unverändert: die vorige Fassung bleibt
+        // Scheitert schon die Kopie, bleibt die Sicherung unberührt
+        try { Store.rotate(b(6), null, "", files::get) { k, _ -> if (k != now) error("voll") else files.remove(now) }; fail() } catch (e: IllegalStateException) { assertEquals(b(5), files[now]) }
+    }
+    @Test fun parts_of_one_storm_keep_their_own_notes() {
+        val h = 3600L; fun w(n: String, level: Int, a: Long, b: Long) = Warning(n, "Wind", level, a * h, b * h, "", "")
+        val parts = listOf(w("1", 2, 12, 18), w("2", 3, 18, 20), w("3", 2, 20, 24)); val (show, told, _) = Notes.compare(parts, emptyList(), 2, "x", 11 * h)
+        assertEquals(3, show.map { it.second }.toSet().size); assertEquals(3, told.size)
+        // Neue Kennungen, kleine Verschiebung: Ruhe. Abschnitt vorbei: nur sein Hinweis geht
+        val later = listOf(w("4", 2, 12, 18), w("5", 3, 18, 21), w("6", 2, 21, 24)); Notes.compare(later, told, 2, "x", 12 * h).let { (s, k, g) -> assertTrue(s.isEmpty() && g.isEmpty()); assertEquals(3, k.size) }
+        Notes.compare(later.drop(1), told, 2, "x", 19 * h).let { (s, k, g) -> assertTrue(s.isEmpty()); assertEquals(2, k.size); assertEquals(listOf(show[0].second), g) }
+        // Zwei gleichzeitig mit gleichem Beginn, und eine ohne Ende bleibt still
+        assertEquals(2, Notes.compare(listOf(w("7", 2, 1, 5), w("8", 2, 1, 9)), emptyList(), 2, "x", h).first.map { it.second }.toSet().size)
+        val open = listOf(Warning("o", "Frost", 2, 0, OPEN, "", "")); val t = Notes.compare(open, emptyList(), 2, "x", h).second; assertTrue(Notes.compare(open, t, 2, "x", 9 * h).first.isEmpty())
     }
 }

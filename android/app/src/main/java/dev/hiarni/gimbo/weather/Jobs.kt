@@ -30,14 +30,16 @@ class Jobs : JobService() {
 
     companion object {
         private const val ID = 1; private const val ONCE = 2
+        /** Wunsch, der kam, während die Aufgabe schon lief: sie macht dann noch eine Runde. */
+        private val again = java.util.concurrent.atomic.AtomicBoolean()
         /** Widgets einmal bald mit Netz auffrischen. Ein Widget-Empfänger selbst darf nicht auf das Netz warten. */
-        fun once(c: Context) { val js = c.getSystemService(JobScheduler::class.java); if (js.getPendingJob(ONCE) != null) return
+        fun once(c: Context) { again.set(true); val js = c.getSystemService(JobScheduler::class.java); if (js.getPendingJob(ONCE) != null) return
             fun job(fast: Boolean) = JobInfo.Builder(ONCE, ComponentName(c, Jobs::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).apply { if (fast && Build.VERSION.SDK_INT >= 31) setExpedited(true) }.build()
             if (js.schedule(job(true)) != JobScheduler.RESULT_SUCCESS) js.schedule(job(false)) }
 
-        private fun widgets(c: Context, stop: () -> Boolean) { Store.init(c)
+        private fun widgets(c: Context, stop: () -> Boolean) { Store.init(c); do { again.set(false)
             for (p in Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) }.distinct()) { if (stop()) return; if ((Store.reports[p.id]?.loaded ?: 0) < nowSec() - 1500) Store.load(p) }
-            Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } } }
+            Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } } } while (again.get()) }
 
         /** Orte mit vollem Abruf und die übrigen, für die nur die Warnungen geholt werden. */
         internal fun split(all: List<Place>, current: Place?, placed: List<Place>): Pair<List<Place>, List<Place>> { val used = (all.take(8) + placed + listOfNotNull(current)).distinct(); return used to all - used.toSet() }
@@ -101,16 +103,20 @@ object Notes {
     fun compare(list: List<Warning>, told: List<Told>, level: Int, place: String, now: Long): Triple<List<Pair<Warning, Int>>, List<Told>, List<Int>> {
         val show = mutableListOf<Pair<Warning, Int>>(); val keep = told.toMutableList(); val alive = mutableSetOf<Int>()
         for (w in list.filter { it.level >= level && it.to > now }.sortedBy { it.from }) {
-            val t = keep.firstOrNull { it.title == w.title && w.from <= it.to }
-            if (t == null || w.level > t.level || w.to > t.to + 3 * 3600) { val note = t?.note ?: "$place|${w.title}|${w.from}".hashCode(); show += w to note; keep.remove(t); keep += Told(note, maxOf(w.level, t?.level ?: 0), maxOf(w.to, t?.to ?: 0), w.title); alive += note } else alive += t.note
+            // Ein Dienst meldet einen Sturm oft in mehreren Abschnitten: jeder behält seinen Hinweis, verglichen wird mit dem zeitlich nächsten von früher
+            val t = told.filter { it.title == w.title && w.from <= it.to && it.note !in alive }.minByOrNull { Math.abs(it.to - w.to) }
+            if (t == null || w.level > t.level || w.to > t.to + 3 * 3600) { var note = t?.note ?: "$place|${w.title}|${w.from}".hashCode(); while (t == null && keep.any { it.note == note }) note++; show += w to note; keep.remove(t); keep += Told(note, maxOf(w.level, t?.level ?: 0), maxOf(w.to, t?.to ?: 0), w.title); alive += note } else alive += t.note
         }
         return Triple(show, keep.filter { it.note in alive }, keep.map { it.note }.filter { it !in alive })
     }
 
+    /** Der Ort ist weg oder woanders: seine Hinweise löschen und nichts mehr davon wissen. */
+    fun forget(c: Context, id: String) { val m = c.getSystemService(NotificationManager::class.java); Store.prefs.getStringSet("warned$id", null)?.mapNotNull(Told::of)?.forEach { m.cancel(it.note) }; Store.prefs.edit().remove("warned$id").apply() }
+
     /** Meldet Neues und nimmt Aufgehobenes zurück. Ohne Auskunft bleibt alles, wie es ist. */
     fun warn(c: Context, p: Place, w: Warnings?, s: Settings, off: (Long) -> Int) { if (w == null) return
         val now = nowSec(); val key = "warned" + p.id; val (show, keep, gone) = compare(w.list, Store.prefs.getStringSet(key, emptySet())!!.mapNotNull(Told::of), s.warnLevel, p.id, now)
-        for ((x, note) in show) show(c, WARN, note, "${x.title}: ${p.name}", t("Von ${stamp(x.from, now, off(x.from))} bis ${stamp(x.to, now, off(x.to))}", "From ${stamp(x.from, now, off(x.from))} to ${stamp(x.to, now, off(x.to))}") + "\n" + x.text.take(600), "home", p.id, x.to)
+        for ((x, note) in show) show(c, WARN, note, "${x.title}: ${p.name}", (if (x.to >= OPEN) t("Ab ${stamp(x.from, now, off(x.from))} bis auf Weiteres", "From ${stamp(x.from, now, off(x.from))} until further notice") else t("Von ${stamp(x.from, now, off(x.from))} bis ${stamp(x.to, now, off(x.to))}", "From ${stamp(x.from, now, off(x.from))} to ${stamp(x.to, now, off(x.to))}")) + "\n" + x.text.take(600), "home", p.id, if (x.to >= OPEN) 0 else x.to)
         val m = c.getSystemService(NotificationManager::class.java); for (n in gone) m.cancel(n)
         Store.prefs.edit().putStringSet(key, keep.map { it.toString() }.toSet()).apply() }
 

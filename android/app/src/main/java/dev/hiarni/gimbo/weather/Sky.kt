@@ -65,7 +65,7 @@ object Sky {
         fill(LinearGradient(0f, 0f, 0f, hz * 1.08f, intArrayOf(rgb(p[0]), rgb(p[1]), rgb(p[2])), floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)); c.drawRect(0f, 0f, w, h, paint)
         val r = Rnd(77); val clear = k == Kind.SUN || k == Kind.PART
         val fromSun = min(((hour - set) % 24 + 24) % 24, ((rise - hour) % 24 + 24) % 24)
-        val dark = if (day) 0f else (min(fromSun, 1.5) / 1.5).toFloat()
+        val dark = if (day) 0f else if (rise == set) 1f else (min(fromSun, 1.5) / 1.5).toFloat()
         if (clear && dark > .1f) for (i in 0 until 150) {
             fill(null, rgb(floatArrayOf(255f, 255f, 255f), dark * (.2f + r.next() * .7f)))
             val s = r.next() * 1.5f + .3f; val x = r.next() * w; val y = r.next() * hz * .85f; c.drawRect(x, y, x + s, y + s, paint)
