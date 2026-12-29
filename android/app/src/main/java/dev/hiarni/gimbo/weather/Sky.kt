@@ -117,11 +117,11 @@ object Sky {
     fun moves(k: Kind) = k == Kind.RAIN || k == Kind.SLEET || k == Kind.SNOW || k == Kind.STORM || k == Kind.FOG
 
     private val drops = Rnd(4711).let { r -> Array(150) { floatArrayOf(r.next(), r.next(), r.next()) } }
-    private val moving = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val moving = ThreadLocal.withInitial { Paint(Paint.ANTI_ALIAS_FLAG) } // Teilen zeichnet neben der bewegten Landschaft
 
     /** Regen, Schnee, Blitz oder Nebelschwaden zur Zeit [t] in Sekunden. */
     fun weather(c: Canvas, w: Float, h: Float, k: Kind, t: Float) {
-        val p = moving; p.shader = null
+        val p = moving.get()!!; p.shader = null
         when (k) {
             Kind.RAIN, Kind.SLEET, Kind.STORM -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f; p.color = 0x55CFEAF8

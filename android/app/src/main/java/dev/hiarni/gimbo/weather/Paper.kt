@@ -18,12 +18,13 @@ import android.service.quicksettings.TileService
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import java.util.concurrent.Executors
-import kotlin.concurrent.thread
 
 /** Der in der App gewählte Ort mit Wetter; veraltet lädt [fresh] nach. */
 private fun chosen(): Pair<Place, Report>? = Store.places.value.getOrNull(Store.current.value)?.let { p -> (Store.reports[p.id] ?: Store.cached(p))?.let { p to it } }
-private fun fresh(done: () -> Unit) { val p = Store.places.value.getOrNull(Store.current.value) ?: return
-    if (nowSec() - (Store.reports[p.id]?.loaded ?: 0) > maxOf(30, Store.settings.value.every) * 60) thread { runCatching { Store.load(p) }; done() } }
+private fun stale(): Place? = Store.places.value.getOrNull(Store.current.value)?.takeIf { nowSec() - (Store.reports[it.id]?.loaded ?: 0) > maxOf(30, Store.settings.value.every) * 60 }
+private val loader = Executors.newSingleThreadExecutor(); private var tried = "" to 0L // nur im loader benutzt
+/** Hintergrund und Kachel warten auf denselben Abruf; misslingt er, folgt der nächste frühestens nach zwei Minuten. */
+private fun fresh(done: () -> Unit) { if (stale() != null) loader.execute { stale()?.let { p -> if (tried.first != p.id || nowSec() - tried.second !in 0 until 120) { tried = p.id to nowSec(); runCatching { Store.load(p) } } }; done() } }
 
 /** Die Landschaft als lebendiger Hintergrund. Gezeichnet wird nur, solange er zu sehen ist; bewegt nur bei Regen, Schnee und Nebel. */
 class Paper : WallpaperService() {
@@ -44,8 +45,8 @@ class Paper : WallpaperService() {
 
         private fun draw() {
             main.removeCallbacks(next); if (w <= 0 || h <= 0 || gone) return
-            val now = nowSec(); val f = chosen()?.second?.forecast; val kind = f?.let { Kind.of(it.at(now).code) } ?: Kind.PART; val slot = now / 600; val d = resources.displayMetrics.density; val s = Store.settings.value
-            val want = "$w $h $slot $kind ${f?.now?.time}"
+            val now = nowSec(); val x = chosen(); val f = x?.second?.forecast; val kind = f?.let { Kind.of(it.at(now).code) } ?: Kind.PART; val slot = now / 600; val d = resources.displayMetrics.density; val s = Store.settings.value
+            val want = "$w $h $slot $kind ${f?.now?.time} ${x?.first?.run { "$id $lat $lon" }}"
             if (want != key) { key = want; val width = w; val height = h
                 work.execute { val (up, down) = f?.let { it.sun(it.days[it.today(now)]) } ?: (6.5 to 19.0); val hour = f?.clock(slot * 600) ?: java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }
                     val b = runCatching { Sky.bitmap(width, height, d, hour, up, down, kind) }.getOrNull() ?: return@execute
@@ -73,7 +74,7 @@ class Paper : WallpaperService() {
 /** Kachel in den Schnelleinstellungen: Temperatur, Wetter und nächster Regen; hell, wenn es regnet oder in der nächsten Stunde anfängt. */
 class WeatherTile : TileService() {
     override fun onStartListening() { Store.init(this); Draw.init(this); show(); fresh { Handler(Looper.getMainLooper()).post { show() } } }
-    private fun show() { val q = qsTile ?: return; val now = Demo.now(); val x = chosen(); if (x == null) { q.state = Tile.STATE_INACTIVE; q.label = t("Wetter", "Weather"); q.updateTile(); return }
+    private fun show() { val q = qsTile ?: return; val now = Demo.now(); val x = chosen(); if (x == null) { q.state = Tile.STATE_INACTIVE; q.label = t("Wetter", "Weather"); q.icon = Icon.createWithResource(this, R.drawable.ic_note); q.contentDescription = null; if (Build.VERSION.SDK_INT >= 29) q.subtitle = null; q.updateTile(); return }
         val (p, r) = x; val f = r.forecast; val n = f.at(now); val rain = f.nextRain(now)
         q.label = Units(Store.settings.value).temp(n.temp) + " " + kindName(n.code, n.day); if (Build.VERSION.SDK_INT >= 29) q.subtitle = if (rain != null || Kind.of(n.code) >= Kind.RAIN) f.rainText(now) else p.name
         q.icon = icon(n.code, n.day); q.contentDescription = "${p.name}: ${q.label}. ${f.rainText(now)}"
