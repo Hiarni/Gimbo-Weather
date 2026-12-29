@@ -31,6 +31,8 @@ object Pocket {
         fun of(p: Place) = kotlin.math.abs(lat - p.lat) < .1 && kotlin.math.abs(lon - p.lon) < .15
         /** Zeigt dieser Vorrat an der Stelle [x], [y] mehr als [g], geladen um [at]? */
         fun beats(g: Grid?, at: Long, x: Double, y: Double) = g == null || grid.has(x, y) && (at <= this.at || !g.has(x, y))
+        /** Ist der Ort dazu weg? Der eigene Standort darf sich bewegen, unterwegs ist der Vorrat gerade dann nützlich. */
+        fun orphan(before: List<Place>, after: List<Place>) = after.none(::of) && (after.none { it.gps } || before.any { !it.gps && of(it) })
         /** Dieselbe Karte mit neuen Bildern. */
         fun with(at: Long, list: String, dwd: Boolean) = Pack(name, lat, lon, this.at, grid, at, list, dwd)
     }
@@ -49,8 +51,10 @@ object Pocket {
     private class Full : Exception()
     private fun save(c: Context, p: Pack) { val b = encode(p); val f = file(c); var o: java.io.FileOutputStream? = null; try { o = f.startWrite(); o.write(b); f.finishWrite(o); pack = p } catch (e: java.io.IOException) { o?.let(f::failWrite); throw Full() } }
     fun clear(c: Context) = synchronized(lock) { read = true; file(c).delete(); pack = null }
-    /** Orte geändert: ohne den Ort dazu geht auch der Vorrat. Der eigene Standort darf sich bewegen, unterwegs ist er gerade dann nützlich. */
-    fun only(c: Context, l: List<Place>) { init(c); if (pack != null && l.none { it.gps || pack?.of(it) == true }) clear(c) }
+    /** Ausgeschaltet; wer inzwischen wieder eingeschaltet hat, behält den Vorrat. */
+    fun off(c: Context) = synchronized(lock) { if (!Store.settings.value.trip) clear(c) }
+    /** Orte geändert: ohne seinen Ort geht auch der Vorrat. */
+    fun moved(c: Context, before: List<Place>, after: List<Place>) = synchronized(lock) { init(c); if (pack?.orphan(before, after) == true) clear(c) }
     /** Der Kartenspeicher ist leer: Bilder sind keine mehr da. */
     fun dropRadar(c: Context) = synchronized(lock) { pack?.takeIf { it.radarAt > 0 }?.let { runCatching { save(c, it.with(0, "", false)) } }; Unit }
 

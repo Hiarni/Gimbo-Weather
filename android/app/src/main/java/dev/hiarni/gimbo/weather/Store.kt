@@ -67,7 +67,7 @@ object Store {
         if (s.model != before.model) refreshAll(true)
         if (s.every != before.every) Jobs.schedule(app)
         if (before.notifyShower && !s.notifyShower) Shower.clear(app)
-        if (before.trip && !s.trip) kotlin.concurrent.thread { Pocket.clear(app) }
+        if (before.trip && !s.trip) kotlin.concurrent.thread { Pocket.off(app) }
         if (s.temp != before.temp || s.wind != before.wind || s.rain != before.rain) Widgets.updateAll(app)
     }
 
@@ -81,7 +81,7 @@ object Store {
         select(list.indexOfFirst { it.id == keep }.coerceAtLeast(0))
         // Nachgerückt auf dieselbe Nummer: select() merkt davon nichts
         list.getOrNull(current.value)?.takeIf { keep != null && it.id != keep }?.let { refresh(it) }
-        if (settings.value.trip) kotlin.concurrent.thread { Pocket.only(app, list) }
+        if (settings.value.trip) kotlin.concurrent.thread { Pocket.moved(app, before, list) }
         val text = JSONArray(list.map { it.json() }).toString()
         io.execute { write("places.json", text); val ids = list.map { cacheFile(it).name }; File(app.filesDir, "cache").listFiles()?.filter { it.name !in ids }?.forEach { it.delete() } }
         Widgets.updateAll(app)
