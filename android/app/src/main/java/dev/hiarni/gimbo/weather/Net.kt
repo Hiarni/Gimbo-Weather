@@ -67,7 +67,8 @@ object Net {
     }
 
     fun airUrl(p: Place) = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime" +
-        "&current=european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
+        "&current=european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen" +
+        "&hourly=alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&forecast_days=2"
 
     /** Ein Treffer der Ortssuche mit seiner Einwohnerzahl (0 = unbekannt). */
     class Hit(val place: Place, val people: Long)

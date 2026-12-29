@@ -31,7 +31,7 @@ object Mercator {
 }
 
 /** Kachelquelle. [id] enthält die Bildzeit, darum bleibt eine geladene Kachel gültig. */
-class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val clean: ((Bitmap) -> Bitmap)? = null, val alt: ((String) -> List<String>)? = null, val url: (z: Int, x: Int, y: Int) -> String)
+class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val clean: ((Bitmap) -> Bitmap)? = null, val alt: ((String) -> List<String>)? = null, /** Zuschlag auf die Kachelstufe, unter null gröber. */ val coarse: Double = 0.0, val url: (z: Int, x: Int, y: Int) -> String)
 
 object Sources {
     private fun iso(t: Long) = Instant.ofEpochSecond(t).toString()
@@ -52,6 +52,21 @@ object Sources {
             }
         }
     }
+    /** Letztes Bild des Wolkenfilms: Amerika liefert ältere Bilder erst nach gut zwei Stunden, Ostasien nach einer. */
+    fun filmEnd(lon: Double, now: Long = nowSec()) = (now - when { lon in -30.0..67.5 -> 35 * 60; lon < -30 -> 150 * 60; else -> 70 * 60 }) / 1200 * 1200
+    /** Sechs Stunden in Schritten von 20 Minuten. */
+    fun filmTimes(lon: Double, now: Long = nowSec()) = filmEnd(lon, now).let { e -> (18 downTo 0).map { e - it * 1200L } }
+    /** Ein Bild des Wolkenfilms, eine Stufe gröber als das stehende, damit alle in den Speicher passen. */
+    fun film(time: Long): TileSource { val gibs = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best"; val at = iso(time)
+        return TileSource("film$time", 4, 7, 256, coarse = -1.0) { z, x, y ->
+            val lon = (x + .5) / (1 shl z) * 360 - 180
+            when {
+                lon in -30.0..67.5 -> wms("https://view.eumetsat.int/geoserver/wms", "mtg_fd:rgb_geocolour", z, x, y, 256, "image/jpeg", at)
+                lon in -112.5..-30.0 -> tile("$gibs/GOES-East_ABI_GeoColor/default/$at/GoogleMapsCompatible_Level7", z, x, y, 7)
+                lon < -112.5 -> tile("$gibs/GOES-West_ABI_GeoColor/default/$at/GoogleMapsCompatible_Level7", z, x, y, 7)
+                else -> tile("$gibs/Himawari_AHI_Band13_Clean_Infrared/default/$at/GoogleMapsCompatible_Level6", z, x, y, 6)
+            }
+        } }
     private fun tile(base: String, z: Int, x: Int, y: Int, max: Int) = if (z > max) "" else "$base/$z/$y/$x.png"
 
     /** Tagesfoto der polaren Satelliten, 250 m je Bildpunkt. Vollständig ist erst das Bild von gestern. Fällt ein Satellit an einem Tag aus, springt der nächste ein. */
@@ -95,7 +110,7 @@ object Tiles {
     private class Memory(max: Int) : LruCache<String, Bitmap>(max) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
     private var ground = Memory(48 shl 20)
     private var radar = Memory(96 shl 20)
-    private fun memory(key: String) = if (key.startsWith("rv") || key.startsWith("dwd")) radar else ground
+    private fun memory(key: String) = if (key.startsWith("rv") || key.startsWith("dwd") || key.startsWith("film")) radar else ground
     /** So viele Radarkacheln (512 Punkte, je 1 MB) passen gleichzeitig hinein. */
     val radarRoom get() = radar.maxSize() shr 20
     private class Fail(val count: Int, val next: Long)

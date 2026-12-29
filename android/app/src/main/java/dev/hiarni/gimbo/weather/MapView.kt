@@ -94,7 +94,7 @@ private class Baked(val grid: Grid, val i: Int, want: Set<String>) {
         ((lo / step).toInt()..(hi / step).toInt() + 1).map { it * step }.map { it to Grid.contour(f, it.toFloat()) }.filter { it.second.isNotEmpty() } } else emptyList()
 }
 
-class MapLook(val base: List<TileSource>, val radar: TileSource?, val ahead: List<TileSource> = emptyList(), val grid: Grid? = null, val time: Long = 0, val wind: Boolean = false, val temp: Boolean = false, val press: Boolean = false, val rain: Boolean = false, val labels: Boolean = true, val flash: TileSource? = null)
+class MapLook(val base: List<TileSource>, val radar: TileSource?, val ahead: List<TileSource> = emptyList(), val grid: Grid? = null, val time: Long = 0, val wind: Boolean = false, val temp: Boolean = false, val press: Boolean = false, val rain: Boolean = false, val labels: Boolean = true, val flash: TileSource? = null, /** Strecke: Farbe und Punkte in Mercator (x, y, x, y …). */ val route: List<Pair<Int, DoubleArray>> = emptyList())
 
 @Composable
 fun WeatherMap(m: MapState, look: MapLook, modifier: Modifier = Modifier, units: Units, still: Boolean = false, description: String = t("Karte", "Map"), mark: Place? = null,
@@ -159,7 +159,7 @@ class MapPainter {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
     private val src = Rect(); private val dst = RectF()
 
-    fun level(m: MapState, s: TileSource, bias: Double) = (m.z + ln(256 * m.density / s.px.toDouble()) / ln(2.0) + bias).roundToInt().coerceIn(s.minZ, s.maxZ)
+    fun level(m: MapState, s: TileSource, bias: Double) = (m.z + ln(256 * m.density / s.px.toDouble()) / ln(2.0) + bias + s.coarse).roundToInt().coerceIn(s.minZ, s.maxZ)
 
     fun visible(m: MapState, z: Int): List<IntArray> {
         val n = 1 shl z; val s = m.world / n
@@ -196,7 +196,7 @@ class MapPainter {
         val want = ArrayList<Pair<TileSource, IntArray>>()
         c.drawColor(if (look.base.isEmpty()) 0xFF0E2F3F.toInt() else 0xFF0A1F2C.toInt())
         if (look.base.isEmpty()) land(c, m)
-        for (s in look.base) layer(c, m, s, bias, 255, want)
+        for (s in look.base) layer(c, m, s, if (s.coarse != 0.0) min(bias, 0.0) else bias, 255, want)
         // Regen liegt oft auf weißen Wolken: das Satellitenbild etwas abdunkeln
         if (look.base.isNotEmpty() && (look.radar != null || look.rain || look.wind)) c.drawColor(0x66041822)
         look.grid?.let { g ->
@@ -206,12 +206,13 @@ class MapPainter {
             put(temp, 175); put(rain, 235)
         }
         borders(c, m, if (temp != null) 0xB0FFFFFF.toInt() else 0x80FFFFFF.toInt())
+        if (look.route.isNotEmpty()) route(c, m, look.route)
         look.radar?.let { layer(c, m, it, min(bias, 0.0), 230, want) }
         look.flash?.let { layer(c, m, it, min(bias, 0.0), 255, want) }
         look.grid?.let { g -> if (press.isNotEmpty()) isobars(c, m, g, press) }
         // Nur so weit voraus, wie in den Speicher passt; sonst verdrängen sich die Bilder gegenseitig
         var room = Tiles.radarRoom * 7 / 10 - (look.radar?.let { wanted(m, it, min(bias, 0.0)).size } ?: 0)
-        for (s in look.ahead) { val w = wanted(m, s, min(bias, 0.0)); room -= w.size; if (room < 0) break; want += w }
+        for (s in look.ahead) { val w = wanted(m, s, min(bias, 0.0)); room -= (w.size * s.px / 512 * s.px + 511) / 512; if (room < 0) break; want += w }
         Tiles.want(want)
     }
 
@@ -241,6 +242,13 @@ class MapPainter {
                 i += 2 }
         }
         c.drawLines(seg, 0, n, line)
+    }
+
+    private fun route(c: Canvas, m: MapState, parts: List<Pair<Int, DoubleArray>>) {
+        line.strokeCap = Paint.Cap.ROUND
+        for (edge in listOf(true, false)) for ((color, p) in parts) { if (p.size < 4) continue
+            path.rewind(); for (i in p.indices step 2) if (i == 0) path.moveTo(m.sx(p[0]), m.sy(p[1])) else path.lineTo(m.sx(p[i]), m.sy(p[i + 1]))
+            line.color = if (edge) 0xE0061620.toInt() else color; line.strokeWidth = (if (edge) 8f else 5f) * m.density; c.drawPath(path, line) }
     }
 
     private val path = Path()

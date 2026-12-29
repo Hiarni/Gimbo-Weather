@@ -152,6 +152,34 @@ object Ideas {
         for (y in 0 until size) for (x in 0 until size) if (pixels[y * size + x] ushr 24 > 60) d = min(d, kotlin.math.hypot(x + .5 - size / 2.0, y + .5 - size / 2.0) * 2 * half / size)
         return d.takeIf { it <= half } }
 
+    // Frost, Hitze, Pollen
+
+    class Frost(val from: Long, val min: Double)
+    /** Frost in den nächsten 16 Stunden nach einem frostfreien Tag; wer schon mitten im Winter steckt, braucht keinen Hinweis. */
+    fun frost(f: Forecast, time: Long): Frost? {
+        if (f.hours.any { it.time in time - 20 * 3600..time && it.temp <= 0 }) return null
+        val l = next(f, time, 16).filter { it.temp <= 0 }; return l.firstOrNull()?.let { a -> Frost(max(a.time, time), l.minOf { it.temp }) }
+    }
+
+    class Heat(val day: java.time.LocalDate, val max: Double, val feels: Double, val at: Long)
+    /** Heiß ab 32 Grad oder gefühlten 35: morgens für heute, ab 16 Uhr für morgen. */
+    fun heat(f: Forecast, time: Long): Heat? {
+        val c = f.clock(time); val day = if (c >= 16) f.date(time).plusDays(1) else if (c in 6.0..11.0) f.date(time) else return null
+        val l = f.hours.filter { f.date(it.time) == day }; val top = l.maxByOrNull { it.temp } ?: return null; val feels = l.maxOf { it.feels.or(it.temp) }
+        return if (top.temp >= 32 || feels >= 35) Heat(day, top.temp, feels, top.time) else null
+    }
+
+    /** Ab dieser Menge (Körner je m³) gilt der Flug als stark. */
+    private val STRONG = mapOf("alder" to 50.0, "birch" to 50.0, "grass" to 30.0, "mugwort" to 10.0, "olive" to 50.0, "ragweed" to 10.0)
+    class Pollen(val kinds: List<String>, val from: Long, val to: Long, val calm: Long?)
+    /** Starker Pollenflug heute. Die Zeiten gehören zur stärksten Art: [from] bis [to] am meisten, ab [calm] weniger als die Hälfte. */
+    fun pollen(a: Air, f: Forecast, time: Long, only: List<String>): Pollen? {
+        val today = a.flight.filterKeys { only.isEmpty() || it in only }.mapValues { (_, l) -> l.filter { f.date(it.first) == f.date(time) && it.first + 3600 > time } }.filter { (k, l) -> l.isNotEmpty() && l.maxOf { it.second } >= STRONG.getValue(k) }
+        if (today.isEmpty()) return null; val order = today.entries.sortedByDescending { (k, l) -> l.maxOf { it.second } / STRONG.getValue(k) }; val l = order[0].value; val top = l.indices.maxByOrNull { l[it].second }!!; val peak = l[top].second
+        var i = top; while (i > 0 && l[i - 1].second >= peak * .8) i--; var j = top; while (j < l.size - 1 && l[j + 1].second >= peak * .8) j++
+        return Pollen(order.map { it.key }, max(l[i].first, time), l[j].first + 3600, l.drop(j + 1).firstOrNull { it.second < peak / 2 }?.first)
+    }
+
     // Reise
 
     /** Tauglichkeit eines Reisetags: warm, trocken, sonnig. */

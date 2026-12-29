@@ -84,7 +84,7 @@ object Store {
 
     fun select(i: Int) {
         val before = current.value; current.value = i.coerceIn(0, maxOf(0, places.value.size - 1))
-        if (current.value != before) Widgets.updateAll(app) // Widgets ohne festen Ort folgen
+        if (current.value != before) { Widgets.updateAll(app); Shower.clear(app) } // Widgets ohne festen Ort folgen
         prefs.edit().putInt("current", current.value).apply()
     }
 
@@ -173,7 +173,7 @@ object Store {
     internal fun stillGood(warned: Long, now: Long) = now - warned in 0 until 3 * 3600
 
     private val ui = Executors.newFixedThreadPool(3)
-    fun refresh(p: Place, force: Boolean = false) = ui.execute { load(p, force); Widgets.updateAll(app) }
+    fun refresh(p: Place, force: Boolean = false) = ui.execute { load(p, force)?.let { r -> if (places.value.getOrNull(current.value)?.id == p.id && nowSec() - r.loaded < 3600) runCatching { Shower.check(app, p, r.forecast) } }; Widgets.updateAll(app) }
     fun refreshAll(force: Boolean = false) = places.value.forEach { p -> refresh(p, force) }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
 
     /** Kp-Vorhersage für Polarlichter, weltweit gleich, höchstens alle drei Stunden geladen. */

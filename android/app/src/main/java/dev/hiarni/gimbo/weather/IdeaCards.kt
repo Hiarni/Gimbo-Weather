@@ -118,6 +118,24 @@ fun MountainCard(f: Forecast, time: Long, glass: Boolean, ink: Color, u: Units) 
     }
 }
 
+/** Meer und nächster See; nur wo es sie gibt. */
+@Composable
+fun WaterCards(p: Place, f: Forecast, time: Long, glass: Boolean, look: Look) {
+    val w = Extra.water[Extra.key(p)] ?: return; val ink = Color(look.ink); val dim = ink.copy(alpha = .72f); val u = look.units; val today = f.date(time)
+    @Composable fun big(value: String, side: String) = Row(verticalAlignment = Alignment.CenterVertically) { Text(value, color = ink, fontFamily = Jost, fontSize = 38.sp); Text(side, color = dim, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1f).padding(start = 12.dp)) }
+    w.sea?.let { s -> Card(Modifier.fillMaxWidth(), t("Meer", "Sea"), glass) {
+        val wave = t("Wellen ${u.wave(s.wave)}", "Waves ${u.wave(s.wave)}") + (if (s.dir.isNaN()) "" else t(" aus ${compass(s.dir)}", " from ${compass(s.dir)}")) + if (s.period.isNaN()) "" else t("\nalle ${u.plain(s.period)} Sekunden", "\nevery ${u.plain(s.period)} seconds")
+        if (s.temp.isNaN()) Text(wave, color = ink, fontSize = 15.sp) else big(u.water(s.temp), wave)
+        val l = s.days.filter { f.day(it.first) >= today }.take(7)
+        if (l.size > 1) { Painted(t("Höchste Wellen. ", "Highest waves. ") + l.joinToString(". ") { dayName(f.day(it.first), today, true) + " " + u.wave(it.second) }, Modifier.padding(top = 8.dp).fillMaxWidth().height(110.dp)) { c, x, h -> Draw.waves(c, x, h, l.map { it.second }, l.map { dayName(f.day(it.first), today).let { n -> if (n.length > 5) n.take(2) else n } }, look, h / 110) }
+            Text(t("Höchste Wellen je Tag in ${u.wave(0.0).substringAfter(' ')}. Modellwerte, nicht für die Schifffahrt.", "Highest waves per day in ${u.wave(0.0).substringAfter(' ')}. Model values, not for navigation."), color = dim, fontSize = 12.sp, lineHeight = 17.sp) }
+    } }
+    w.lake?.let { k -> val now = (k.temps.lastOrNull { it.first <= today } ?: k.temps.first()); val end = k.temps.last(); val d = end.second - now.second
+        Card(Modifier.fillMaxWidth(), k.info.name, glass) {
+            big(u.water(now.second), if (end.first <= today) "" else dayName(end.first, today, true).let { n -> if (abs(d) < .3) t("bleibt bis $n gleich", "stays the same until $n") else if (d > 0) t("steigt bis $n auf ${u.water(end.second)}", "rises to ${u.water(end.second)} by $n") else t("sinkt bis $n auf ${u.water(end.second)}", "drops to ${u.water(end.second)} by $n") })
+            Text(t("Wassertemperatur in 1 m Tiefe, berechnet (Eawag)", "Water temperature at 1 m depth, modelled (Eawag)"), color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) } }
+}
+
 @Composable
 fun AuroraCard(p: Place, f: Forecast, time: Long, glass: Boolean, ink: Color) {
     val kp = Store.kp.value; val a = remember(kp, f, time / 1800) { Ideas.aurora(kp, f, time, p.lat, p.lon) } ?: return

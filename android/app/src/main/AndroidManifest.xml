@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Warnungen und Hinweise (Android 13+ fragt nach) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Regen-Countdown als Live-Anzeige ab Android 16 -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Auffrischen auch nach einem Neustart des Handys -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- App-Update von GitHub -->
@@ -30,6 +32,7 @@
         </activity>
         <service android:name=".Jobs" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
+        <receiver android:name=".Shower$Receiver" android:exported="false" />
         <receiver android:name=".ClockWidget" android:exported="false" android:label="@string/widget_clock">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock" />

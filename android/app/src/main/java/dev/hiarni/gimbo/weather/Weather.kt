@@ -58,7 +58,12 @@ data class Day(
 )
 /** Das Wetter am selben Tag vor einem Jahr. */
 data class Past(val date: String, val max: Double, val min: Double, val rain: Double, val code: Int)
-data class Air(val aqi: Double, val pm10: Double, val pm25: Double, val ozone: Double, val no2: Double, val pollen: List<Pair<String, Double>>)
+data class Air(val aqi: Double, val pm10: Double, val pm25: Double, val ozone: Double, val no2: Double, val pollen: List<Pair<String, Double>>, /** Pollenart → Flug je Stunde. */ val flight: Map<String, List<Pair<Long, Double>>> = emptyMap())
+
+fun pollenName(k: String) = when (k) { "alder" -> t("Erle", "Alder"); "birch" -> t("Birke", "Birch"); "grass" -> t("Gräser", "Grass"); "mugwort" -> t("Beifuß", "Mugwort"); "olive" -> "Olive"; else -> "Ragweed" }
+
+/** Zusammenhängender Niederschlag in Viertelstunden. [to] null: hält über die bekannten Stunden hinaus an. */
+class Spell(val from: Long, val to: Long?, val snow: Boolean, val peak: Double)
 
 /** Amtliche Warnung. [level] 1 gelb, 2 orange, 3 rot. */
 data class Warning(val id: String, val title: String, val level: Int, val from: Long, val to: Long, val text: String, val source: String)
@@ -114,6 +119,14 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
         else t("$what ab ${hm(r)}", "$what from ${hm(r)}")
     }
 
+    /** Laufender oder nächster Niederschlag aus den Viertelstunden. Eine einzelne trockene Viertelstunde unterbricht ihn nicht, ein paar Tropfen zählen nicht. */
+    fun spell(time: Long): Spell? {
+        val q = quarters.filter { it.first + 900 > time }; val i = q.indexOfFirst { it.second >= .1 }; if (i < 0) return null
+        var j = i; while (j < q.size && (q[j].second >= .1 || (j + 1 < q.size && q[j + 1].second >= .1))) j++
+        val part = q.subList(i, j); if (part.sumOf { it.second } < .2) return null
+        return Spell(q[i].first, if (j < q.size) q[j].first else null, hours.getOrNull(hourAt(q[i].first))?.let { Kind.of(it.code) == Kind.SNOW } == true, part.maxOf { it.second })
+    }
+
     /** Geltungszeit einer Warnung: läuft sie schon, nur das Ende, sonst auch der Beginn; an anderen Tagen mit Wochentag. */
     fun span(w: Warning, now: Long): String { fun at(s: Long) = (if (date(s) == date(now)) "" else dayName(date(s), date(now)) + " ") + hm(s)
         if (w.to >= OPEN) return if (w.from <= now) t("bis auf Weiteres", "until further notice") else t("ab ${at(w.from)}", "from ${at(w.from)}")
@@ -150,9 +163,10 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
         fun parseAir(o: JSONObject): Air {
             val c = o.getJSONObject("current")
-            val pollen = listOf("alder" to t("Erle", "Alder"), "birch" to t("Birke", "Birch"), "grass" to t("Gräser", "Grass"), "mugwort" to t("Beifuß", "Mugwort"),
-                "olive" to t("Olive", "Olive"), "ragweed" to t("Ragweed", "Ragweed")).map { (k, n) -> n to c.num("${k}_pollen") }.filter { !it.second.isNaN() }
-            return Air(c.num("european_aqi"), c.num("pm10"), c.num("pm2_5"), c.num("ozone"), c.num("nitrogen_dioxide"), pollen)
+            val pollen = Settings.POLLEN.map { k -> pollenName(k) to c.num("${k}_pollen") }.filter { !it.second.isNaN() }
+            val h = o.optJSONObject("hourly"); val time = h?.optJSONArray("time")
+            val flight = if (time == null) emptyMap() else Settings.POLLEN.associateWith { k -> val a = Series(h.optJSONArray("${k}_pollen")); (0 until time.length()).filter { !a[it].isNaN() }.map { time.getLong(it) to a[it] } }.filterValues { it.isNotEmpty() }
+            return Air(c.num("european_aqi"), c.num("pm10"), c.num("pm2_5"), c.num("ozone"), c.num("nitrogen_dioxide"), pollen, flight)
         }
     }
 }
@@ -196,6 +210,10 @@ class Units(private val s: Settings) {
     }
     fun tempValue(c: Double) = if (s.temp == "f") c * 9 / 5 + 32 else c
     fun temp(c: Double) = n(tempValue(c)) + "°"
+    /** Wassertemperatur, eine Nachkommastelle. */
+    fun water(c: Double) = n(tempValue(c), 1) + "°"
+    fun waveValue(m: Double) = n(if (s.wind == "mph") m * 3.28084 else m, 1)
+    fun wave(m: Double) = waveValue(m) + if (s.wind == "mph") " ft" else " m"
     fun tempFull(c: Double) = n(tempValue(c), 1) + if (s.temp == "f") " °F" else " °C"
     val windUnit get() = when (s.wind) { "ms" -> "m/s"; "kn" -> t("kn", "kn"); "mph" -> "mph"; "bft" -> "Bft"; else -> "km/h" }
     fun windValue(kmh: Double) = when (s.wind) {

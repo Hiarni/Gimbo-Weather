@@ -140,8 +140,10 @@ object Draw {
         }
     }
 
-    fun range(c: Canvas, x: Float, y: Float, w: Float, h: Float, a: Float, b: Float, look: Look) {
+    /** Balken vom Tiefst- zum Höchstwert; [far] blass dahinter: so weit streuen die Modellläufe. */
+    fun range(c: Canvas, x: Float, y: Float, w: Float, h: Float, a: Float, b: Float, look: Look, far: Pair<Float, Float>? = null) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = look.dim(.16f); c.drawRoundRect(x, y, x + w, y + h, h / 2, h / 2, p)
+        if (far != null) { p.color = look.dim(.34f); c.drawRoundRect(x + w * far.first.coerceIn(0f, 1f), y, x + w * far.second.coerceIn(0f, 1f), y + h, h / 2, h / 2, p) }
         p.color = -1; p.shader = LinearGradient(x, 0f, x + w, 0f, 0xFF74C8EE.toInt(), 0xFFF5D060.toInt(), Shader.TileMode.CLAMP)
         c.drawRoundRect(x + w * a, y, max(x + w * b, x + w * a + h), y + h, h / 2, h / 2, p)
     }
@@ -158,6 +160,25 @@ object Draw {
                 range(c, 164f, y + 12, 118f, 5f, ((d.min - lo) / span).toFloat(), ((d.max - lo) / span).toFloat(), look)
             }
         }
+    }
+
+    /** Fächer der Höchstwerte über die Tage: außen 80, innen 50 Prozent der Läufe, die Linie ist die Mitte. */
+    fun fan(c: Canvas, w: Float, h: Float, l: List<Spread>, names: List<String>, look: Look, d: Float) {
+        if (l.size < 2) return; val lo = l.minOf { Spread.at(it.max, .1) }; val hi = l.maxOf { Spread.at(it.max, .9) }; val left = 34 * d; val right = w - 6 * d; val top = 10 * d; val low = h - 26 * d
+        fun x(i: Int) = left + i * (right - left) / (l.size - 1)
+        fun y(v: Double) = (low - (v - lo) / max(1.0, hi - lo) * (low - top)).toFloat()
+        for (v in listOf(lo, (lo + hi) / 2, hi)) { c.drawLine(left, y(v), right, y(v), pen(look, look.dim(.16f), d)); text(c, look.units.temp(v), left - 6 * d, y(v) + 4 * d, ink(look, 12 * d, look.dim(.85f), align = Paint.Align.RIGHT)) }
+        for ((q, a) in listOf(.1 to 70, .25 to 120)) { val p = Path(); for (i in l.indices) { val v = y(Spread.at(l[i].max, 1 - q)); if (i == 0) p.moveTo(x(i), v) else p.lineTo(x(i), v) }; for (i in l.indices.reversed()) p.lineTo(x(i), y(Spread.at(l[i].max, q))); p.close()
+            c.drawPath(p, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF5B04C or (a shl 24) }) }
+        val p = Path(); for (i in l.indices) { val v = y(Spread.at(l[i].max, .5)); if (i == 0) p.moveTo(x(i), v) else p.lineTo(x(i), v) }; c.drawPath(p, pen(look, look.ink, 2 * d))
+        for (i in l.indices step 3) text(c, names[i], x(i), h - 5 * d, ink(look, 12 * d, look.dim(.85f), align = if (i == 0) Paint.Align.LEFT else if (i == l.size - 1) Paint.Align.RIGHT else Paint.Align.CENTER))
+    }
+
+    /** Höchste Wellen je Tag. */
+    fun waves(c: Canvas, w: Float, h: Float, l: List<Double>, names: List<String>, look: Look, d: Float) {
+        val top = max(1.0, l.maxOrNull() ?: 1.0); val step = w / l.size; val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLUE }; val k = ink(look, 12 * d, align = Paint.Align.CENTER); val s = ink(look, 12 * d, look.dim(.85f), align = Paint.Align.CENTER)
+        l.forEachIndexed { i, v -> val x = step * (i + .5f); val b = max(3 * d, (v / top * (h - 44 * d)).toFloat()); c.drawRoundRect(x - min(13 * d, step * .36f), h - 22 * d - b, x + min(13 * d, step * .36f), h - 22 * d, 4 * d, 4 * d, p)
+            text(c, look.units.waveValue(v), x, h - 27 * d - b, k); text(c, names[i], x, h - 5 * d, s, step) }
     }
 
     fun wind(c: Canvas, w: Float, h: Float, dir: Double, speed: Double, look: Look) = fit(c, w, h, 120f, 120f) {

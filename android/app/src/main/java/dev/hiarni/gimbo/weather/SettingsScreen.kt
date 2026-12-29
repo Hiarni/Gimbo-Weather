@@ -110,7 +110,7 @@ fun SettingsScreen(bottom: Dp) {
     }
 }
 
-fun cardName(k: String) = when (k) { "advice" -> t("Kleidung und Fenster", "Clothing and windows"); "slots" -> t("Bestes Zeitfenster", "Best time"); "compare" -> t("Vergleich", "Comparison"); "mountain" -> t("Berg und Schnee", "Mountains and snow"); "aurora" -> t("Polarlicht", "Aurora"); "models" -> t("Modellvergleich", "Model comparison"); else -> t("Luft und Pollen", "Air and pollen") }
+fun cardName(k: String) = when (k) { "advice" -> t("Kleidung und Fenster", "Clothing and windows"); "slots" -> t("Bestes Zeitfenster", "Best time"); "compare" -> t("Vergleich", "Comparison"); "mountain" -> t("Berg und Schnee", "Mountains and snow"); "aurora" -> t("Polarlicht", "Aurora"); "models" -> t("Wie sicher ist das?", "How certain is this?"); "water" -> t("Meer und Seen", "Sea and lakes"); else -> t("Luft und Pollen", "Air and pollen") }
 fun styleName(k: String) = when (k) { "cards" -> t("Ruhige Karten", "Calm cards"); "map" -> t("Live-Karte", "Live map"); else -> "Sonder" }
 
 @Composable
@@ -123,6 +123,13 @@ fun Pick(title: String?, options: List<Pair<String, String>>, value: String, onP
 @Composable
 fun Switch(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) { val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(value, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, color = c.onSurface, fontSize = 15.sp); if (sub != null) Text(sub, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp) }; GimboSwitch(value) } }
+/** Mehrere Schalter als Knöpfe. */
+@Composable
+private fun Checks(title: String, options: List<Pair<String, String>>, on: (String) -> Boolean, change: (String, Boolean) -> Unit) = Column { val c = MaterialTheme.colorScheme
+    Text(title, color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { for ((k, name) in options) { val yes = on(k)
+        Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (yes) c.primary else c.surfaceVariant).toggleable(yes, role = Role.Checkbox) { change(k, it) }.padding(horizontal = 15.dp, vertical = 11.dp), Alignment.Center) { Text(name, color = if (yes) c.onPrimary else c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium) } } }
+}
 @Composable
 fun Hint(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
 @Composable
@@ -136,10 +143,7 @@ private fun LookBlock(s: Settings) {
     Hint(when (s.style) { "cards" -> t("Alle Werte in ruhigen Karten, am meisten auf einen Blick.", "All values in calm cards, the most at a glance."); "map" -> t("Oben läuft das Radar, darunter das Wetter.", "Radar on top, the weather below."); else -> t("Tagesbogen und dünne Schrift über einer Landschaft, die Uhrzeit und Wetter folgt.", "Day arc and thin type over a landscape that follows time and weather.") })
     Pick(t("Design", "Theme"), listOf("system" to t("Wie das System", "System"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")), s.theme) { v -> set { it.copy(theme = v) } }
     Switch(t("Bewegte Bilder", "Moving pictures"), t("Regen, Schnee, Blitz, Windstriche und Radar in der Live-Karte", "Rain, snow, lightning, wind streaks and radar in the live map"), s.motion) { v -> set { it.copy(motion = v) } }
-    val c = MaterialTheme.colorScheme
-    Column { Text(t("Karten auf der Startseite", "Cards on the home page"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { for (k in Settings.CARDS) { val on = k !in s.hide
-            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else c.surfaceVariant).toggleable(on, role = Role.Checkbox) { v -> set { it.copy(hide = if (v) it.hide - k else it.hide + k) } }.padding(horizontal = 15.dp, vertical = 11.dp), Alignment.Center) { Text(cardName(k), color = if (on) c.onPrimary else c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium) } } } }
+    Checks(t("Karten auf der Startseite", "Cards on the home page"), Settings.CARDS.map { it to cardName(it) }, { it !in s.hide }) { k, v -> set { it.copy(hide = if (v) it.hide - k else it.hide + k) } }
     if (s.style == "sonder") {
         Switch(t("Eigenes Foto als Hintergrund", "Own photo as background"), if (bad) t("Das Bild ließ sich nicht lesen", "Couldn't read the picture") else t("Bleibt auf dem Gerät", "Stays on the device"), s.photo) { v -> if (v && !Store.photoFile.exists()) pick.launch(arrayOf("image/*")) else set { it.copy(photo = v) } }
         if (s.photo) Link(t("Anderes Foto wählen", "Choose another photo"), Ic.Image) { pick.launch(arrayOf("image/*")) }
@@ -171,7 +175,7 @@ private fun MapBlock(s: Settings) {
     Pick(t("Tempo beim Abspielen", "Playback speed"), listOf("slow" to t("Langsam", "Slow"), "normal" to "Normal", "fast" to t("Schnell", "Fast")), s.mapSpeed) { v -> set { it.copy(mapSpeed = v) } }
     if (size > 0) Link(t("Kartenspeicher leeren (${size / 1048576} MB)", "Clear map cache (${size / 1048576} MB)"), Ic.Trash) { thread { Tiles.clear(); size = 0 } }
 }
-private fun notesText(s: Settings) = listOfNotNull(if (s.notifyWarn) t("Unwetter", "Severe weather") else null, if (s.notifyRain) t("Regen", "Rain") else null, if (s.notifyMorning) t("Morgens", "Morning") else null, if (s.notifyStorm) t("Stürme", "Storms") else null, if (s.notifyFlash) t("Blitze", "Lightning") else null, if (s.notifyAurora) t("Polarlicht", "Aurora") else null, if (s.notifyGolden) t("Goldene Stunde", "Golden hour") else null).joinToString(", ").ifEmpty { t("Alles aus", "All off") }
+private fun notesText(s: Settings) = listOfNotNull(if (s.notifyWarn) t("Unwetter", "Severe weather") else null, if (s.notifyRain || s.notifyShower) t("Regen", "Rain") else null, if (s.notifyMorning) t("Morgens", "Morning") else null, if (s.notifyStorm) t("Stürme", "Storms") else null, if (s.notifyFlash) t("Blitze", "Lightning") else null, if (s.notifyAurora) t("Polarlicht", "Aurora") else null, if (s.notifyGolden) t("Goldene Stunde", "Golden hour") else null, if (s.notifyFrost) t("Frost", "Frost") else null, if (s.notifyHeat) t("Hitze", "Heat") else null, if (s.notifyPollen) t("Pollen", "Pollen") else null).joinToString(", ").ifEmpty { t("Alles aus", "All off") }
 @Composable
 private fun NotesBlock(s: Settings) {
     val ctx = LocalContext.current; var tick by remember { mutableIntStateOf(0) }
@@ -183,8 +187,13 @@ private fun NotesBlock(s: Settings) {
     Switch(t("Amtliche Unwetterwarnungen", "Official severe weather warnings"), t("Für alle Orte in Österreich, Deutschland, der Schweiz und den USA", "For all places in Austria, Germany, Switzerland and the USA"), s.notifyWarn) { v -> save { it.copy(notifyWarn = v) } }
     if (s.notifyWarn) Pick(t("Ab Stufe", "From level"), listOf("1" to t("Gelb", "Yellow"), "2" to t("Orange", "Orange"), "3" to t("Rot", "Red")), "${s.warnLevel}") { v -> save { it.copy(warnLevel = v.toInt()) } }
     Switch(t("Regen in der nächsten Stunde", "Rain within the hour"), t("Für den gewählten Ort, prüft alle 15 Minuten", "For the selected place, checks every 15 minutes"), s.notifyRain) { v -> save { it.copy(notifyRain = v) } }
+    Switch(t("Regen-Countdown", "Rain countdown"), t("Zählt auf dem Sperrbildschirm, bis der Regen kommt oder aufhört. Ersetzt den einfachen Regenhinweis.", "Counts down on the lock screen until rain starts or stops. Replaces the simple rain notice."), s.notifyShower) { v -> save { it.copy(notifyShower = v) }; if (v) { Store.prefs.edit().remove("showerOff").apply(); Store.places.value.getOrNull(Store.current.value)?.let { p -> Store.reports[p.id]?.takeIf { nowSec() - it.loaded < 3600 }?.let { Shower.check(ctx, p, it.forecast) } } } else Shower.clear(ctx) }
     Switch(t("Wetter am Morgen", "Morning weather"), null, s.notifyMorning) { v -> save { it.copy(notifyMorning = v) } }
     if (s.notifyMorning) Pick(t("Ab", "From"), (5..10).map { "$it" to (if (Hours.full) t("$it Uhr", "$it:00") else Hours.short(it)) }, "${s.morningHour}") { v -> save { it.copy(morningHour = v.toInt()) } }
+    Switch(t("Frost", "Frost"), t("Am Nachmittag vor der ersten Frostnacht", "In the afternoon before the first frosty night"), s.notifyFrost) { v -> save { it.copy(notifyFrost = v) } }
+    Switch(t("Hitze", "Heat"), t("Ab ${Units(s).temp(32.0)} oder gefühlten ${Units(s).temp(35.0)}, schon am Vortag", "From ${Units(s).temp(32.0)} or feels like ${Units(s).temp(35.0)}, the day before"), s.notifyHeat) { v -> save { it.copy(notifyHeat = v) } }
+    Switch(t("Starker Pollenflug", "High pollen"), t("Am Morgen, nur in Europa", "In the morning, Europe only"), s.notifyPollen) { v -> save { it.copy(notifyPollen = v) } }
+    if (s.notifyPollen) Checks(t("Welche Pollen?", "Which pollen?"), Settings.POLLEN.map { it to pollenName(it) }, { s.pollen.isEmpty() || it in s.pollen }) { k, v -> save { x -> val now = x.pollen.ifEmpty { Settings.POLLEN }; val next = if (v) now + k else now - k; if (next.isEmpty()) x else x.copy(pollen = if (next.size == Settings.POLLEN.size) emptyList() else next) } }
     Switch(t("Wirbelsturm in der Nähe", "Cyclone nearby"), t("Weniger als 1000 km von einem deiner Orte", "Within 1000 km of one of your places"), s.notifyStorm) { v -> save { it.copy(notifyStorm = v) } }
     Switch(t("Blitze in der Nähe", "Lightning nearby"), t("Näher als 40 km, vom Blitzsensor des Wettersatelliten; Europa, Afrika, Nahost", "Closer than 40 km, from the weather satellite's lightning sensor; Europe, Africa, Middle East"), s.notifyFlash) { v -> save { it.copy(notifyFlash = v) } }
     Switch(t("Polarlicht möglich", "Aurora possible"), t("Wenn es am gewählten Ort dunkel genug und der Himmel nicht zu bewölkt ist", "When it's dark enough at the selected place and not too cloudy"), s.notifyAurora) { v -> save { it.copy(notifyAurora = v) } }

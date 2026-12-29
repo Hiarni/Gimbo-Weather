@@ -277,6 +277,8 @@ fun Card(modifier: Modifier = Modifier, title: String? = null, glass: Boolean = 
 private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look) {
     val f = r.forecast; val u = look.units; val n = f.at(time); val today = f.today(time); val d = f.days[today]; val ink = Color(look.ink); val dim = ink.copy(alpha = .72f)
     var day by rememberSaveable(p.id) { mutableIntStateOf(-1) }
+    LaunchedEffect(p.lat, p.lon, r.loaded / 10800) { withContext(Dispatchers.IO) { runCatching { Extra.load(p) } } }
+    val sure = if ("models" in Store.settings.value.hide) emptyList() else Extra.sure[Extra.key(p)].orEmpty()
     BoxWithConstraints(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
         val two = maxWidth >= 640.dp
         val hide = Store.settings.value.hide; fun show(k: String) = k !in hide
@@ -285,7 +287,8 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
             Card(Modifier.fillMaxWidth(), t("Nächste 24 Stunden", "Next 24 hours"), glass) { Painted(curveText(f, f.hourAt(time), u), Modifier.fillMaxWidth().aspectRatio(340 / 118f)) { c, w, h -> Draw.curve(c, w, h, f, f.hourAt(time), look) } }
             val ds = f.days.drop(today)
             Card(Modifier.fillMaxWidth(), t("${ds.size} Tage", "${ds.size} days"), glass) {
-                val lo = ds.minOf { it.min }; val hi = ds.maxOf { it.max }; val s = max(1.0, hi - lo)
+                val far = ds.map { x -> sure.firstOrNull { f.day(it.time) == f.day(x.time) } }
+                val lo = minOf(ds.minOf { it.min }, far.filterNotNull().minOfOrNull { Spread.at(it.min, .1) } ?: 99.0); val hi = maxOf(ds.maxOf { it.max }, far.filterNotNull().maxOfOrNull { Spread.at(it.max, .9) } ?: -99.0); val s = max(1.0, hi - lo)
                 ds.forEachIndexed { i, x ->
                     val date = f.day(x.time)
                     Column(Modifier.animateContentSize()) {
@@ -294,7 +297,7 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
                             Painted(kindName(x.code), Modifier.size(28.dp)) { c, w, _ -> Draw.icon(c, Kind.of(x.code), true, 0f, 0f, w, look) }
                             Text(if (x.chance >= 20) u.percent(x.chance) else "", color = if (glass) Color(0xFF9ADBFA) else MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 42.dp).padding(end = 6.dp))
                             Text(u.temp(x.min), color = dim, fontSize = 15.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 36.dp))
-                            Painted("", Modifier.padding(horizontal = 10.dp).weight(1.3f).height(6.dp)) { c, w, h -> Draw.range(c, 0f, 0f, w, h, ((x.min - lo) / s).toFloat(), ((x.max - lo) / s).toFloat(), look) }
+                            Painted("", Modifier.padding(horizontal = 10.dp).weight(1.3f).height(6.dp)) { c, w, h -> Draw.range(c, 0f, 0f, w, h, ((x.min - lo) / s).toFloat(), ((x.max - lo) / s).toFloat(), look, far[i]?.let { ((minOf(x.min, Spread.at(it.min, .1)) - lo) / s).toFloat() to ((maxOf(x.max, Spread.at(it.max, .9)) - lo) / s).toFloat() }) }
                             Text(u.temp(x.max), color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.widthIn(min = 34.dp))
                         }
                         if (day == i) Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
@@ -302,11 +305,12 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
                             val left24 = if (from < 0) 0 else f.hours.drop(from).takeWhile { f.date(it.time) == date }.size
                             if (left24 >= 6) Painted(curveText(f, from, u), Modifier.fillMaxWidth().aspectRatio(340 / 118f)) { c, w, h -> Draw.curve(c, w, h, f, from, look, left24) }
                             Text(listOf(kindName(x.code), t("Niederschlag ${u.rain(x.rain)}", "Precipitation ${u.rain(x.rain)}"), t("Böen ${u.wind(x.gust)}", "Gusts ${u.wind(x.gust)}"), t("Sonne ${u.hours(x.sun)}", "Sunshine ${u.hours(x.sun)}"), "UV ${u.plain(x.uv)}", f.sunText(x).joinToString(" – ")).joinToString(" · "), color = dim, fontSize = 13.sp, lineHeight = 19.sp)
+                            far[i]?.let { Text(spreadText(it, u), color = dim, fontSize = 13.sp, lineHeight = 19.sp) }
                         }
                     }
                 }
             }
-            if (show("models")) Models(p, f, glass, look)
+            if (show("models")) Models(p, f, time, sure, glass, look)
         }
         val right = @Composable {
             if (show("slots")) SlotsCard(f, time, glass, ink); if (show("compare")) CompareCard(r, time, glass, ink, u)
@@ -327,7 +331,7 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
                 }
                 GoldenLines(p, f, time, ink)
             }
-            if (show("mountain")) MountainCard(f, time, glass, ink, u); if (show("aurora")) AuroraCard(p, f, time, glass, ink)
+            if (show("mountain")) MountainCard(f, time, glass, ink, u); if (show("water")) WaterCards(p, f, time, glass, look); if (show("aurora")) AuroraCard(p, f, time, glass, ink)
             r.air?.takeIf { show("air") && !it.aqi.isNaN() }?.let { a ->
                 Card(Modifier.fillMaxWidth(), t("Luftqualität und Pollen", "Air quality and pollen"), glass) {
                     Value(t("Europäischer Index", "European index"), "${u.plain(a.aqi)}, ${aqiName(a.aqi)}", ink, dim)
@@ -362,13 +366,22 @@ private fun Rain(f: Forecast, time: Long, glass: Boolean, look: Look) {
     }
 }
 
-/** Mehrere Wettermodelle nebeneinander: je weiter die Punkte auseinander liegen, desto unsicherer der Tag. Lädt erst beim Öffnen. */
+/** „Höchstwert 3° bis 9°, Regen in 34 von 51 Läufen“. */
+private fun spreadText(s: Spread, u: Units): String { val a = u.temp(Spread.at(s.max, .1)); val b = u.temp(Spread.at(s.max, .9))
+    return (if (a == b) t("Höchstwert $a", "High $a") else t("Höchstwert $a bis $b", "High $a to $b")) + t(", Niederschlag in ${s.wet} von ${s.runs} Läufen", ", precipitation in ${s.wet} of ${s.runs} runs") }
+
+/** Spanne der Ensemble-Läufe, darunter auf Wunsch mehrere Wettermodelle nebeneinander: je weiter die Punkte auseinander liegen, desto unsicherer der Tag. Lädt erst beim Öffnen. */
 @Composable
-private fun Models(p: Place, f: Forecast, glass: Boolean, look: Look) {
+private fun Models(p: Place, f: Forecast, time: Long, all: List<Spread>, glass: Boolean, look: Look) {
     var on by rememberSaveable(p.id) { mutableStateOf(false) }; val ink = Color(look.ink); val dim = ink.copy(alpha = .72f)
     var data by remember(p.lat, p.lon) { mutableStateOf<Map<String, List<Triple<Long, Double, Double>>>?>(null) }; var bad by remember(p.lat, p.lon) { mutableStateOf(false) }
     if (on && data == null && !bad) LaunchedEffect(p.lat, p.lon) { val x = withContext(Dispatchers.IO) { runCatching { Net.compare(p) }.getOrNull() }; if (x.isNullOrEmpty()) bad = true else data = x }
     Card(Modifier.fillMaxWidth(), t("Wie sicher ist das?", "How certain is this?"), glass) {
+        val l = all.filter { f.day(it.time) >= f.date(time) }
+        if (l.size >= 2) { val i = Spread.sureUntil(l); val today = f.date(time)
+            Text(when (i) { -1 -> t("Schon heute gehen die Rechnungen auseinander", "The runs already disagree today"); 0 -> t("Heute recht sicher, danach offener", "Fairly certain today, less so after"); l.size - 1 -> t("Alle ${l.size} Tage recht sicher", "Fairly certain for all ${l.size} days"); else -> f.day(l[i].time).let { x -> val n = dayName(x, today, true) + if (i > 1) t(", ${dayNumber(x)}", ", ${dayNumber(x)}") else ""; t("Bis $n recht sicher, danach offener", "Fairly certain until $n, less so after") } }, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Painted(t("Höchstwerte je Tag. ", "Highs per day. ") + l.joinToString(". ") { dayName(f.day(it.time), today, true) + ": " + look.units.temp(Spread.at(it.max, .1)) + " – " + look.units.temp(Spread.at(it.max, .9)) }, Modifier.padding(top = 10.dp).fillMaxWidth().height(150.dp)) { c, w, h -> Draw.fan(c, w, h, l, l.map { x -> val q = f.day(x.time); if (q == today) t("Heute", "Today") else dayName(q, today).take(2) + " " + dayNumber(q) }, look, h / 150) }
+            Text(t("Höchstwerte aus ${l[0].runs} Rechnungen mit leicht veränderten Startwerten (ECMWF): je schmaler, desto sicherer.", "Highs from ${l[0].runs} runs with slightly changed starting values (ECMWF): the narrower, the more certain."), color = dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)) }
         if (!on) GimboPill(t("Modelle vergleichen", "Compare models"), ink) { bad = false; on = true }
         else if (bad) { Text(t("Der Vergleich ließ sich nicht laden.", "Couldn't load the comparison."), color = dim, fontSize = 14.sp); Spacer(Modifier.height(8.dp)); GimboPill(t("Nochmal versuchen", "Try again"), ink) { bad = false } }
         else data?.let { m ->

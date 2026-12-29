@@ -62,6 +62,15 @@ data class Settings(
     val notifyFlash: Boolean = false,
     val notifyAurora: Boolean = false,
     val notifyGolden: Boolean = false,
+    val notifyFrost: Boolean = false,
+    val notifyHeat: Boolean = false,
+    val notifyPollen: Boolean = false,
+    /** Pollenarten für den Hinweis; leer heißt alle. */
+    val pollen: List<String> = emptyList(),
+    /** Laufende Anzeige, solange Regen kommt oder fällt. */
+    val notifyShower: Boolean = false,
+    /** Tagesbogen auf dem lebendigen Hintergrund. */
+    val paperArc: Boolean = false,
     /** Ausgeblendete Karten der Startseite. */
     val hide: List<String> = emptyList(),
     val updates: String = "notify",
@@ -70,13 +79,14 @@ data class Settings(
     fun json(): JSONObject = JSONObject().put("theme", theme).put("style", style).put("motion", motion).put("photo", photo).put("temp", temp).put("wind", wind)
         .put("rain", rain).put("pressure", pressure).put("model", model).put("quality", quality).put("hdWifi", hdWifi).put("mapSpeed", mapSpeed)
         .put("mapLayers", JSONArray(mapLayers)).put("every", every).put("notifyWarn", notifyWarn).put("warnLevel", warnLevel).put("notifyRain", notifyRain)
-        .put("notifyMorning", notifyMorning).put("morningHour", morningHour).put("notifyStorm", notifyStorm).put("notifyFlash", notifyFlash).put("notifyAurora", notifyAurora).put("notifyGolden", notifyGolden).put("hide", JSONArray(hide)).put("updates", updates).put("backupUri", backupUri)
+        .put("notifyMorning", notifyMorning).put("morningHour", morningHour).put("notifyStorm", notifyStorm).put("notifyFlash", notifyFlash).put("notifyAurora", notifyAurora).put("notifyGolden", notifyGolden).put("notifyFrost", notifyFrost).put("notifyHeat", notifyHeat).put("notifyPollen", notifyPollen).put("pollen", JSONArray(pollen)).put("notifyShower", notifyShower).put("paperArc", paperArc).put("hide", JSONArray(hide)).put("updates", updates).put("backupUri", backupUri)
 
     companion object {
         val STYLES = listOf("sonder", "cards", "map")
         val MODELS = listOf("auto", "geosphere_seamless", "icon_seamless", "ecmwf_ifs025", "metno_seamless", "gfs_seamless")
         val LAYERS = listOf("radar", "sat", "photo", "flash", "wind", "temp", "press")
-        val CARDS = listOf("advice", "slots", "compare", "mountain", "aurora", "models", "air")
+        val CARDS = listOf("advice", "slots", "compare", "mountain", "aurora", "models", "air", "water")
+        val POLLEN = listOf("alder", "birch", "grass", "mugwort", "olive", "ragweed")
 
         /** Unbekannte oder kaputte Werte fallen auf den Standard zurück (fremde oder alte Sicherung). */
         fun of(o: JSONObject): Settings {
@@ -92,6 +102,7 @@ data class Settings(
                 if (layers == null) d.mapLayers else (0 until layers.length()).map { layers.optString(it) }.filter { it in LAYERS }.distinct(),
                 n("every", d.every, listOf(15, 30, 60, 180)), o.optBoolean("notifyWarn", d.notifyWarn), n("warnLevel", d.warnLevel, 1..3), o.optBoolean("notifyRain", d.notifyRain),
                 o.optBoolean("notifyMorning", d.notifyMorning), n("morningHour", d.morningHour, 4..11), o.optBoolean("notifyStorm", d.notifyStorm), o.optBoolean("notifyFlash"), o.optBoolean("notifyAurora"), o.optBoolean("notifyGolden"),
+                o.optBoolean("notifyFrost"), o.optBoolean("notifyHeat"), o.optBoolean("notifyPollen"), o.optJSONArray("pollen")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in POLLEN }.distinct() } ?: emptyList(), o.optBoolean("notifyShower"), o.optBoolean("paperArc"),
                 o.optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in CARDS }.distinct() } ?: emptyList(),
                 s("updates", d.updates, listOf("auto", "notify", "off")), o.optString("backupUri", ""),
             )
