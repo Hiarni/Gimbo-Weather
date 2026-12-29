@@ -121,10 +121,11 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
     /** Laufender oder nächster Niederschlag aus den Viertelstunden. Eine einzelne trockene Viertelstunde unterbricht ihn nicht, ein paar Tropfen zählen nicht. */
     fun spell(time: Long): Spell? {
-        val q = quarters.filter { it.first + 900 > time }; val i = q.indexOfFirst { it.second >= .1 }; if (i < 0) return null
-        var j = i; while (j < q.size && (q[j].second >= .1 || (j + 1 < q.size && q[j + 1].second >= .1))) j++
-        val part = q.subList(i, j); if (part.sumOf { it.second } < .2) return null
-        return Spell(q[i].first, if (j < q.size) q[j].first else null, hours.getOrNull(hourAt(q[i].first))?.let { Kind.of(it.code) == Kind.SNOW } == true, part.maxOf { it.second })
+        val q = quarters.filter { it.first + 900 > time }; var j = 0
+        while (true) { val i = (j until q.size).firstOrNull { q[it].second >= .1 } ?: return null
+            j = i; while (j < q.size && (q[j].second >= .1 || (j + 1 < q.size && q[j + 1].second >= .1))) j++
+            val part = q.subList(i, j); if (part.sumOf { it.second } < .2) continue // nur Tropfen: der nächste Abschnitt zählt
+            return Spell(q[i].first, if (j < q.size) q[j].first else null, hours.getOrNull(hourAt(q[i].first))?.let { Kind.of(it.code) == Kind.SNOW } == true, part.maxOf { it.second }) }
     }
 
     /** Geltungszeit einer Warnung: läuft sie schon, nur das Ende, sonst auch der Beginn; an anderen Tagen mit Wochentag. */
@@ -143,9 +144,10 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
             val T = h.a("temperature_2m"); val F = h.a("apparent_temperature"); val C = h.a("weather_code"); val P = h.a("precipitation"); val Q = h.a("precipitation_probability")
             val W = h.a("wind_speed_10m"); val G = h.a("wind_gusts_10m"); val R = h.a("wind_direction_10m"); val U = h.a("relative_humidity_2m"); val V = h.a("uv_index"); val D = h.a("is_day")
             val N = h.a("cloud_cover"); val Z = h.a("freezing_level_height"); val S = h.a("snowfall_height"); val E = h.a("snow_depth"); val T8 = h.a("temperature_850hPa"); val T7 = h.a("temperature_700hPa"); val W7 = h.a("wind_speed_700hPa")
+            // Niederschlag, Böen und Wettersymbol nennt der Dienst unter dem Ende der Stunde, unsere Stunde zählt ab ihrem Beginn: jeweils der nächste Wert
             // Kürzere Modelle liefern am Ende leere Stunden und Tage: weglassen statt 0 Grad zu zeigen
             val hours = (0 until ht.length()).filter { !T[it].isNaN() }.map { i ->
-                Hour(ht.getLong(i), T[i], F[i], C[i].orInt(3), P.or0(i), Q[i], W.or0(i), G.or0(i), R.or0(i), U[i], V[i], D[i] != 0.0, N[i], Z[i], S[i], E[i], T8[i], T7[i], W7[i])
+                Hour(ht.getLong(i), T[i], F[i], C.next(i).orInt(3), P.next(i).or(0.0), Q.next(i), W.or0(i), G.next(i).or(0.0), R.or0(i), U[i], V[i], D[i] != 0.0, N[i], Z[i], S[i], E[i], T8[i], T7[i], W7[i])
             }
             val dt = d.getJSONArray("time")
             val dc = d.a("weather_code"); val mx = d.a("temperature_2m_max"); val mn = d.a("temperature_2m_min"); val dp = d.a("precipitation_sum"); val dq = d.a("precipitation_probability_max")
@@ -156,7 +158,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
             check(hours.isNotEmpty() && days.isNotEmpty()) { "leer" }
             val m = o.optJSONObject("minutely_15")
             val mt = m?.optJSONArray("time"); val mp = m?.a("precipitation")
-            val quarters = (0 until (mt?.length() ?: 0)).map { mt!!.getLong(it) to mp!!.or0(it) }
+            val quarters = (0 until (mt?.length() ?: 0)).map { mt!!.getLong(it) - 900 to mp!!.or0(it) } // auch hier nennt der Dienst das Ende
             val off = o.optInt("utc_offset_seconds"); val zone = runCatching { ZoneId.of(o.getString("timezone")) }.getOrDefault(ZoneOffset.ofTotalSeconds(off))
             return Forecast(now, hours, days, quarters, off, o.num("elevation"), zone)
         }
@@ -173,6 +175,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
 
 private class Series(private val a: JSONArray?) {
     operator fun get(i: Int): Double = if (a == null || i >= a.length() || a.isNull(i)) Double.NaN else a.optDouble(i)
+    fun next(i: Int) = this[i + 1].or(this[i])
     fun or0(i: Int) = this[i].let { if (it.isNaN()) 0.0 else it }
 }
 private fun Double.orInt(d: Int) = if (isNaN()) d else toInt()

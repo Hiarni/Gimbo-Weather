@@ -27,6 +27,7 @@ class ExtraTest {
         val s = of(h, quarters(0.0, 0.0, .4, .3, 0.0, .3, 0.0, 0.0, 0.0)).spell(100)!!; assertEquals(1800L, s.from); assertEquals(5400L, s.to)
         assertNull(of(h, quarters(0.0, .1, 0.0, 0.0)).spell(100)); assertNull(of(h, quarters(0.0, 0.0)).spell(100)); assertNull(of(h).spell(100))
         assertNull(of(h, quarters(.5, .5, .5)).spell(100)!!.to)
+        of(h, quarters(0.0, .1, 0.0, 0.0, 1.0, 1.2, 0.0, 0.0)).spell(100)!!.let { assertEquals(3600L, it.from); assertEquals(5400L, it.to) } // Tropfen vorab verdecken den Regen nicht
         assertTrue(of(h.map { it.copy(code = 73) }, quarters(.5, 0.0, 0.0)).spell(100)!!.snow)
     }
     @Test fun countdown_switches_from_coming_to_stopping() {
@@ -66,7 +67,7 @@ class ExtraTest {
     @Test fun lakes_near_a_place() {
         val all = Extra.lakes(File("src/main/assets/lakes.tsv").readText()); assertEquals(77, all.size); assertEquals(77, all.map { it.key }.toSet().size)
         fun at(la: Double, lo: Double) = Extra.lake(all, la, lo)?.key
-        assertEquals("attersee", at(47.95, 13.58)); assertEquals("upperconstance", at(47.50, 9.75)); assertEquals("lowerzurich", at(47.37, 8.54)); assertEquals("worthersee", at(46.62, 14.31)); assertNull(at(48.21, 16.37)); assertNull(at(48.31, 14.29))
+        assertEquals("attersee", at(47.95, 13.58)); assertEquals("upperconstance", at(47.50, 9.75)); assertEquals("lowerzurich", at(47.37, 8.54)); assertEquals("worthersee", at(46.62, 14.31)); assertEquals("upperconstance", at(47.66, 9.18)); assertEquals("lauerz", at(47.04, 8.58)); assertEquals("aegeri", at(47.14, 8.59)); assertEquals("zug", at(47.17, 8.52)); assertNull(at(48.21, 16.37)); assertNull(at(48.31, 14.29))
     }
     @Test fun sea_only_at_the_coast() {
         fun o(la: Double, wave: Any) = JSONObject().put("latitude", la).put("longitude", 13.36).put("current", JSONObject().put("wave_height", wave).put("sea_surface_temperature", 17.0)).put("daily", JSONObject().put("time", JSONArray(listOf(0, 86400))).put("wave_height_max", JSONArray(listOf(1.2, JSONObject.NULL))))
@@ -76,6 +77,7 @@ class ExtraTest {
     @Test fun film_steps_and_sources() {
         val now = isoSec("2026-12-29T12:07:00Z"); val t = Sources.filmTimes(Sources.filmLag(15.0), now); assertEquals(19, t.size); assertEquals(isoSec("2026-12-29T11:20:00Z"), t.last()); assertTrue(t.all { it % 1200 == 0L }); assertEquals(6 * 3600L, t.last() - t.first())
         Sources.filmTimes(Sources.filmLag(-80.0), now).let { assertEquals(10, it.size); assertTrue(now - it.last() in 9000..11400) }; Sources.filmTimes(Sources.filmLag(140.0), now).let { assertTrue(now - it.last() in 4200..6600) }
+        assertEquals(150 * 60L, Sources.filmLag(-25.0)); assertTrue(Sources.film(t.last()).url(4, 6, 5).contains("GOES-East")) // Kachel von 45° bis 22,5° West
         val s = Sources.film(t.last()); assertTrue(s.url(5, 17, 11).contains("eumetsat")); assertTrue(s.url(5, 9, 11).contains("GOES-East") && s.url(5, 9, 11).contains("/2026-12-29T11:20:00Z/")); assertTrue(s.url(5, 28, 12).contains("Himawari"))
     }
 
@@ -88,12 +90,19 @@ class ExtraTest {
     @Test fun dangers() {
         assertEquals(Danger.NONE, road(0).danger); assertEquals(Danger.RAIN, road(0, code = 61, rain = .5).danger); assertEquals(Danger.HEAVY, road(0, code = 65, rain = 4.0).danger); assertEquals(Danger.SNOW, road(0, temp = -2.0, code = 73, rain = .5, ground = -1.0).danger)
         assertEquals(Danger.ICE, road(0, temp = 1.0, code = 61, rain = .3, ground = -1.0).danger); assertEquals(Danger.ICE, road(0, code = 66, rain = .2).danger); assertEquals(Danger.FOG, road(0, code = 45, sight = 200.0).danger); assertEquals(Danger.WIND, road(0, gust = 80.0).danger); assertEquals(Danger.STORM, road(0, code = 95, rain = 5.0).danger)
-        assertEquals(Danger.NONE, road(0, temp = -5.0, ground = -5.0).danger)
+        assertEquals(Danger.NONE, road(0, temp = -5.0, ground = -5.0).danger); assertEquals(Danger.FOG, road(0, code = 45, sight = 5000.0).danger)
     }
     @Test fun better_departure() {
         val r = Route(100_000.0, 3600.0, listOf(48.0 to 14.0, 48.0 to 16.0)); val w = r.stops.map { (0..30).map { h -> if (h in 8..11) road(h, temp = -1.0, code = 73, rain = 1.0) else road(h) } }
         val t = Trip(r, w, 10 * 3600L); assertEquals(Danger.SNOW, t.worst); assertEquals(0.0, t.first.part, 0.0); val b = Trip.better(t, 9 * 3600L)!!; assertEquals(Danger.NONE, b.worst); assertEquals(12 * 3600L, b.start)
         assertEquals(6 * 3600L + 1800, Trip.better(Trip(r, w, 8 * 3600L), 0)!!.start); assertNull(Trip.better(Trip(r, w, 15 * 3600L), 0)); assertNotNull(Trip(r, w, 29 * 3600L).worst)
-        val h = Route.hours(JSONArray("""[{"hourly":{"time":[0,3600],"temperature_2m":[1.0,null],"weather_code":[61,3],"is_day":[0,1],"precipitation":[0.4,0],"wind_gusts_10m":[20,20],"visibility":[null,5],"soil_temperature_0cm":[2,2]}}]""")); assertEquals(1, h[0].size); assertEquals(Danger.RAIN, h[0][0].danger); assertTrue(!h[0][0].day)
+        val h = Route.hours(JSONArray("""[{"hourly":{"time":[0,3600],"temperature_2m":[1.0,null],"weather_code":[3,61],"is_day":[0,1],"precipitation":[0,0.4],"wind_gusts_10m":[20,20],"visibility":[null,5],"soil_temperature_0cm":[2,2]}}]""")); assertEquals(1, h[0].size); assertEquals(Danger.RAIN, h[0][0].danger); assertTrue(!h[0][0].day)
+        val z = Route.hours(JSONArray("""[{"timezone":"America/Los_Angeles","hourly":{"time":[1798531200],"temperature_2m":[1.0]}}]""")); assertEquals(-8 * 3600, z[0][0].off)
+    }
+    @Test fun long_trips_ask_for_more_days() { assertEquals(5, Route.days(3600.0)); assertEquals(5, Route.days(1.5 * 86400)); assertEquals(9, Route.days(5.2 * 86400)); assertEquals(16, Route.days(40.0 * 86400)) }
+    @Test fun dismissed_rain_stays_quiet_until_it_is_over() {
+        fun s(from: Long, to: Long?) = Spell(from, to, false, 1.0)
+        assertEquals(5400L, Shower.hush(s(1800, 5400), 5400)); assertEquals(9000L, Shower.hush(s(1800, 9000), 5400)); assertEquals(9000L, Shower.hush(s(7200, 9000), 5400)) // verschoben oder verlängert
+        assertNull(Shower.hush(s(7201, 9000), 5400)); assertNull(Shower.hush(s(100_000, null), 0)) // ein neuer Regen, nie weggewischt
     }
 }

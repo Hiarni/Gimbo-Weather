@@ -76,7 +76,7 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
             // Windrichtung als Vektor mitteln, sonst ergibt 350° und 10° Südwind
             val u = Array(times.size) { h -> FloatArray(N * N) { i -> (-sin(Math.toRadians(d[h][i].toDouble())) * s[h][i]).toFloat() } }
             val v = Array(times.size) { h -> FloatArray(N * N) { i -> (cos(Math.toRadians(d[h][i].toDouble())) * s[h][i]).toFloat() } }
-            return Grid(l, t, r, b, times, mapOf("temp" to arr("temperature_2m"), "rain" to arr("precipitation"), "press" to arr("pressure_msl"), "u" to u, "v" to v))
+            return Grid(l, t, r, b, times, mapOf("temp" to arr("temperature_2m"), "rain" to arr("precipitation").let { a -> Array(a.size) { a[minOf(it + 1, a.size - 1)] } } /* der Dienst nennt das Ende der Stunde */, "press" to arr("pressure_msl"), "u" to u, "v" to v))
         }
 
         private val TEMP = listOf(-30f to 0x7B4FC9, -12f to 0x3D6BE0, 0f to 0x4FC3E8, 9f to 0x5FCF8C, 17f to 0xF4D35E, 27f to 0xF08A3C, 38f to 0xD43D4F)

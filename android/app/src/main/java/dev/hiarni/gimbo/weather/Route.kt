@@ -2,6 +2,9 @@ package dev.hiarni.gimbo.weather
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.ceil
 
 /** Was auf der Straße stört, das Schlimmste zuletzt. */
@@ -11,14 +14,15 @@ enum class Danger(val de: String, val en: String, val color: Int) {
     val title get() = t(de, en)
 }
 
-class RoadHour(val time: Long, val temp: Double, val code: Int, val day: Boolean, val rain: Double, val gust: Double, val sight: Double, val ground: Double) {
+/** Wetter ab [time] für eine Stunde; [off] ist die Abweichung der Ortszeit an dieser Stelle. */
+class RoadHour(val time: Long, val temp: Double, val code: Int, val day: Boolean, val rain: Double, val gust: Double, val sight: Double, val ground: Double, val off: Int = 0) {
     val danger: Danger get() { val k = Kind.of(code); val wet = rain >= .1
         return when {
             k == Kind.SLEET || (wet && k != Kind.SNOW && (temp <= .5 || ground <= 0)) -> Danger.ICE
             k == Kind.STORM -> Danger.STORM
             k == Kind.SNOW && wet -> Danger.SNOW
             rain >= 2.5 -> Danger.HEAVY
-            sight < 1000 || (k == Kind.FOG && sight.isNaN()) -> Danger.FOG
+            sight < 1000 || k == Kind.FOG -> Danger.FOG // Symbol und Sichtweite können aus verschiedenen Modellen stammen
             gust >= 65 -> Danger.WIND
             wet -> Danger.RAIN
             else -> Danger.NONE
@@ -48,11 +52,15 @@ class Route(val meters: Double, val seconds: Double, val line: List<Pair<Double,
         fun load(a: Place, b: Place): Route = parse(Net.json("https://routing.openstreetmap.de/routed-car/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=polyline"))
         fun weather(r: Route): List<List<RoadHour>> { val p = r.stops.map(r::at)
             val s = Net.text("https://api.open-meteo.com/v1/forecast?latitude=${p.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.first) }}&longitude=${p.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}" +
-                "&timeformat=unixtime&timezone=GMT&forecast_days=5&hourly=temperature_2m,weather_code,is_day,precipitation,wind_gusts_10m,visibility,soil_temperature_0cm")
+                "&timeformat=unixtime&timezone=auto&forecast_days=${days(r.seconds)}&hourly=temperature_2m,weather_code,is_day,precipitation,wind_gusts_10m,visibility,soil_temperature_0cm")
             return hours(JSONArray(s)).also { check(it.size == p.size && it.all { h -> h.isNotEmpty() }) } }
+        /** So viele Tage Vorhersage braucht eine Fahrt, die bis zu zwei Tage später beginnt. */
+        fun days(seconds: Double) = ((seconds / 86400).toInt() + 4).coerceIn(5, 16)
         fun hours(a: JSONArray): List<List<RoadHour>> = a.objects().map { o -> val h = o.getJSONObject("hourly"); val t = h.getJSONArray("time")
             fun v(k: String, i: Int) = h.optJSONArray(k)?.let { if (it.isNull(i)) Double.NaN else it.optDouble(i) } ?: Double.NaN
-            (0 until t.length()).filter { !v("temperature_2m", it).isNaN() }.map { i -> RoadHour(t.getLong(i), v("temperature_2m", i), v("weather_code", i).or(3.0).toInt(), v("is_day", i) != 0.0, v("precipitation", i).or(0.0), v("wind_gusts_10m", i).or(0.0), v("visibility", i), v("soil_temperature_0cm", i).or(5.0)) } }
+            fun next(k: String, i: Int) = (if (i + 1 < t.length()) v(k, i + 1) else Double.NaN).or(v(k, i)) // wie in Forecast.parse: der Dienst nennt das Ende der Stunde
+            val zone = runCatching { ZoneId.of(o.getString("timezone")) }.getOrDefault(ZoneOffset.ofTotalSeconds(o.optInt("utc_offset_seconds")))
+            (0 until t.length()).filter { !v("temperature_2m", it).isNaN() }.map { i -> RoadHour(t.getLong(i), v("temperature_2m", i), next("weather_code", i).or(3.0).toInt(), v("is_day", i) != 0.0, next("precipitation", i).or(0.0), next("wind_gusts_10m", i).or(0.0), v("visibility", i), v("soil_temperature_0cm", i).or(5.0), zone.rules.getOffset(Instant.ofEpochSecond(t.getLong(i))).totalSeconds) } }
     }
 }
 
