@@ -26,23 +26,41 @@ object Shower {
     }
 
     /** Nach einem Abruf des gewählten Orts: Niederschlag merken und zeigen. */
-    fun check(c: Context, p: Place, f: Forecast) {
-        if (!Store.settings.value.notifyShower) return; val s = f.spell(nowSec()) ?: return clear(c)
+    @Synchronized fun check(c: Context, p: Place, f: Forecast) {
+        if (!Store.settings.value.notifyShower || chosen()?.id != p.id) return; val s = f.spell(nowSec()) ?: return clear(c)
         Store.prefs.edit().putString("shower", JSONObject().put("from", s.from).put("to", s.to ?: 0L).put("snow", s.snow).put("place", p.id).put("name", p.name).put("off", f.off(s.from)).toString()).apply(); show(c)
     }
 
-    fun clear(c: Context) { c.getSystemService(NotificationManager::class.java).cancel(ID); Store.prefs.edit().remove("shower").apply() }
+    private fun chosen() = Store.places.value.getOrNull(Store.current.value)
+    private fun kept(k: String) = runCatching { JSONObject(Store.prefs.getString(k, "")!!) }.getOrNull()
+
+    /** Der Countdown gehört zum gewählten Ort: beim Wechsel weg, beim Zurückkehren gleich wieder da. Umsortieren ändert nichts. */
+    @Synchronized fun follow(c: Context) { val o = kept("shower"); val p = chosen(); if (o != null && o.optString("place") == p?.id) return
+        if (o != null) clear(c); if (p != null) Store.reports[p.id]?.takeIf { it.near(p) && nowSec() - it.loaded < 3600 }?.let { check(c, p, it.forecast) } }
+    /** Der Ort ist weg oder woanders. */
+    @Synchronized fun forget(c: Context, id: String) { if (kept("shower")?.optString("place") == id) clear(c); kept(QUIET)?.let { it.remove(id); Store.prefs.edit().putString(QUIET, it.toString()).apply() } }
+
+    // Weggewischt: Ort → Ende dieses Niederschlags
+    private const val QUIET = "showerQuiet"
+    /** Gehört [s] noch zum weggewischten Niederschlag bis [until]? Dann das neue Ende der Ruhe, sonst null. */
+    fun hush(s: Spell, until: Long): Long? = if (s.from > until + 1800) null else maxOf(until, s.to ?: (s.from + 6 * 3600))
+    private fun hold(id: String, until: Long) { val q = kept(QUIET) ?: JSONObject(); for (k in q.keys().asSequence().toList()) if (q.optLong(k) + 1800 < nowSec()) q.remove(k); Store.prefs.edit().putString(QUIET, q.put(id, until).toString()).apply() }
+    /** Neu eingeschaltet: auch Weggewischtes wieder zeigen. */
+    fun wake() = Store.prefs.edit().remove(QUIET).apply()
+
+    @Synchronized fun clear(c: Context) { c.getSystemService(NotificationManager::class.java).cancel(ID); Store.prefs.edit().remove("shower").apply() }
 
     /** Zeigt den gemerkten Stand; auch zum Umschalten, wenn der Regen beginnt. */
-    fun show(c: Context) {
-        val m = c.getSystemService(NotificationManager::class.java); val now = nowSec(); val pr = Store.prefs; val o = runCatching { JSONObject(pr.getString("shower", "")!!) }.getOrNull() ?: return
+    @Synchronized fun show(c: Context) {
+        val m = c.getSystemService(NotificationManager::class.java); val now = nowSec(); val o = kept("shower") ?: return
         val s = Spell(o.getLong("from"), o.getLong("to").takeIf { it > 0 }, o.getBoolean("snow"), 0.0); val place = o.getString("place"); val off = o.getInt("off")
-        if (!Store.settings.value.notifyShower || Store.places.value.getOrNull(Store.current.value)?.id != place) return clear(c)
+        if (!Store.settings.value.notifyShower || chosen()?.id != place) return clear(c)
         val v = view(s, o.getString("name"), now) { stamp(it, it, off) }
-        if (v == null || s.from < pr.getLong("showerOff", 0)) { m.cancel(ID); return }
+        if (v == null) { m.cancel(ID); return }
+        val until = kept(QUIET)?.optLong(place) ?: 0; hush(s, until)?.let { if (it > until) hold(place, it); m.cancel(ID); return }
         m.createNotificationChannel(NotificationChannel(CHANNEL, t("Regen-Countdown", "Rain countdown"), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
         val end = v.until; val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        fun tell(action: String, id: Int) = PendingIntent.getBroadcast(c, id, Intent(c, Receiver::class.java).setAction(action).putExtra("end", end).putExtra("off", s.to ?: (s.from + 6 * 3600)), flags)
+        fun tell(action: String, id: Int) = PendingIntent.getBroadcast(c, id, Intent(c, Receiver::class.java).setAction(action).putExtra("end", end).putExtra("off", s.to ?: (s.from + 6 * 3600)).putExtra("place", place), flags)
         m.notify(ID, Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(v.title).setContentText(v.text).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(true).setWhen(v.until * 1000).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter((end - now).coerceAtLeast(1) * 1000)
             .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) }).setDeleteIntent(tell("gone", 20_001))
@@ -54,7 +72,7 @@ object Shower {
     class Receiver : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) { Store.init(c)
             // „gone“ meldet Android beim Wegwischen und beim Ablauf. Weggewischt: für diesen Regen Ruhe
-            if (i.action == "turn" || nowSec() >= i.getLongExtra("end", 0) - 3) show(c)
-            else Store.prefs.edit().putLong("showerOff", i.getLongExtra("off", 0)).apply() }
+            if (i.action == "turn" || i.action == Intent.ACTION_BOOT_COMPLETED || nowSec() >= i.getLongExtra("end", 0) - 3) show(c)
+            else i.getStringExtra("place")?.let { hold(it, i.getLongExtra("off", 0)) } }
     }
 }

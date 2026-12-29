@@ -66,6 +66,7 @@ object Store {
         io.execute { write("settings.json", s.json().toString()) }
         if (s.model != before.model) refreshAll(true)
         if (s.every != before.every) Jobs.schedule(app)
+        if (before.notifyShower && !s.notifyShower) Shower.clear(app)
         if (s.temp != before.temp || s.wind != before.wind || s.rain != before.rain) Widgets.updateAll(app)
     }
 
@@ -84,7 +85,8 @@ object Store {
 
     fun select(i: Int) {
         val before = current.value; current.value = i.coerceIn(0, maxOf(0, places.value.size - 1))
-        if (current.value != before) { Widgets.updateAll(app); Shower.clear(app) } // Widgets ohne festen Ort folgen
+        if (current.value != before) Widgets.updateAll(app) // Widgets ohne festen Ort folgen
+        Shower.follow(app)
         prefs.edit().putInt("current", current.value).apply()
     }
 

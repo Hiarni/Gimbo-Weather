@@ -118,7 +118,7 @@ object Notes {
     }
 
     /** Der Ort ist weg oder woanders: seine Hinweise löschen und nichts mehr davon wissen. */
-    fun forget(c: Context, id: String) { val m = c.getSystemService(NotificationManager::class.java); Store.prefs.getStringSet("warned$id", null)?.mapNotNull(Told::of)?.forEach { m.cancel(it.note) }; Store.prefs.edit().remove("warned$id").apply() }
+    fun forget(c: Context, id: String) { val m = c.getSystemService(NotificationManager::class.java); Store.prefs.getStringSet("warned$id", null)?.mapNotNull(Told::of)?.forEach { m.cancel(it.note) }; Store.prefs.edit().remove("warned$id").apply(); Shower.forget(c, id) }
 
     /** Meldet Neues und nimmt Aufgehobenes zurück. Ohne Auskunft bleibt alles, wie es ist. */
     fun warn(c: Context, p: Place, w: Warnings?, s: Settings, off: (Long) -> Int) { if (w == null) return
