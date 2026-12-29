@@ -184,7 +184,7 @@ private fun NotesBlock(s: Settings) {
     if (s.notifyWarn) Pick(t("Ab Stufe", "From level"), listOf("1" to t("Gelb", "Yellow"), "2" to t("Orange", "Orange"), "3" to t("Rot", "Red")), "${s.warnLevel}") { v -> save { it.copy(warnLevel = v.toInt()) } }
     Switch(t("Regen in der nächsten Stunde", "Rain within the hour"), t("Für den gewählten Ort, prüft alle 15 Minuten", "For the selected place, checks every 15 minutes"), s.notifyRain) { v -> save { it.copy(notifyRain = v) } }
     Switch(t("Wetter am Morgen", "Morning weather"), null, s.notifyMorning) { v -> save { it.copy(notifyMorning = v) } }
-    if (s.notifyMorning) Pick(t("Ab", "From"), (5..10).map { "$it" to t("$it Uhr", "$it:00") }, "${s.morningHour}") { v -> save { it.copy(morningHour = v.toInt()) } }
+    if (s.notifyMorning) Pick(t("Ab", "From"), (5..10).map { "$it" to (if (Hours.full) t("$it Uhr", "$it:00") else Hours.short(it)) }, "${s.morningHour}") { v -> save { it.copy(morningHour = v.toInt()) } }
     Switch(t("Wirbelsturm in der Nähe", "Cyclone nearby"), t("Weniger als 1000 km von einem deiner Orte", "Within 1000 km of one of your places"), s.notifyStorm) { v -> save { it.copy(notifyStorm = v) } }
     Switch(t("Blitze in der Nähe", "Lightning nearby"), t("Näher als 40 km, vom Blitzsensor des Wettersatelliten; Europa, Afrika, Nahost", "Closer than 40 km, from the weather satellite's lightning sensor; Europe, Africa, Middle East"), s.notifyFlash) { v -> save { it.copy(notifyFlash = v) } }
     Switch(t("Polarlicht möglich", "Aurora possible"), t("Wenn es am gewählten Ort dunkel genug und der Himmel nicht zu bewölkt ist", "When it's dark enough at the selected place and not too cloudy"), s.notifyAurora) { v -> save { it.copy(notifyAurora = v) } }

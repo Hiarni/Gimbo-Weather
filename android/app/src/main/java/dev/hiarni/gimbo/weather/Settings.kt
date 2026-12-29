@@ -1,10 +1,24 @@
 package dev.hiarni.gimbo.weather
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
 /** Deutsch auf deutschen Geräten, sonst Englisch. */
+/** Uhrzeiten so, wie das Handy sie zeigt: nach Land, oder wie dort eingestellt. */
+object Hours {
+    /** 24 Stunden; sonst AM und PM. */
+    var full by mutableStateOf(true)
+    fun read(c: android.content.Context) { full = android.text.format.DateFormat.is24HourFormat(c) }
+    /** [min] Minuten nach Mitternacht: „15:05“ oder „3:05 PM“. */
+    fun text(min: Int) = if (full) "%02d:%02d".format(Locale.ROOT, min / 60, min % 60) else "%d:%02d\u00A0%s".format(Locale.ROOT, (min / 60 + 11) % 12 + 1, min % 60, if (min < 720) "AM" else "PM")
+    /** Volle Stunde, kurz für Achsen: „15“ oder „3 PM“. */
+    fun short(h: Int) = if (full) "%02d".format(Locale.ROOT, h) else "${(h + 11) % 12 + 1}\u00A0${if (h < 12) "AM" else "PM"}"
+}
+
 fun t(de: String, en: String) = if (Locale.getDefault().language == "de") de else en
 
 /** Ein Ort. [gps]: folgt dem ungefähren Standort des Handys. Koordinaten auf 2 Nachkommastellen (rund 1 km), genauer gehen sie nie ins Netz. */

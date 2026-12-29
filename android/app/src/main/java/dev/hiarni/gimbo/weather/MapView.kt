@@ -270,8 +270,8 @@ class MapPainter {
         text.style = Paint.Style.STROKE; text.strokeWidth = 3 * d; text.strokeJoin = Paint.Join.ROUND; text.color = 0xD003141B.toInt(); c.drawText(s, x, y, text); text.style = Paint.Style.FILL; text.color = -1; c.drawText(s, x, y, text)
     }
 
-    fun cities(c: Canvas, m: MapState, mark: Place?, label: ((Double, Double) -> String)?) {
-        val d = m.density; val boxes = ArrayList<RectF>(); text.textAlign = Paint.Align.LEFT; text.textSize = 12.5f * d; var n = 0
+    fun cities(c: Canvas, m: MapState, mark: Place?, label: ((Double, Double) -> String)?, keep: RectF? = null) {
+        val d = m.density; val boxes = ArrayList<RectF>(); if (keep != null) boxes += keep; text.textAlign = Paint.Align.LEFT; text.textSize = 12.5f * d; var n = 0
         if (mark != null) { val x = m.sx(Mercator.x(mark.lon)); val y = m.sy(Mercator.y(mark.lat)); if (x in 0f..m.w && y in 0f..m.h) put(c, m, mark.name + label?.let { " " + it(Mercator.x(mark.lon), Mercator.y(mark.lat)) }.orEmpty(), x, y, 9f, boxes) }
         for (k in Atlas.cities) {
             if (k.zoom > m.z + .6 || n >= 34) break

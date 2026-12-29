@@ -235,7 +235,7 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
                     if (mo != null) Stat(u.wind(mo.first) + if (mo.first >= 1) " ${compass(mo.second)}" else "", t("Zieht", "Moving"))
                     Store.places.value.getOrNull(Store.current.value)?.let { p -> Stat(Units(Store.settings.value).distance(Storms.km(a.lat, a.lon, p.lat, p.lon) * 1000), t("bis ${p.name}", "to ${p.name}")) }
                 }
-                val label = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern(t("d. MMMM yyyy, HH:mm", "MMMM d, yyyy, HH:mm"), words())) + " UTC"
+                val label = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern(t("d. MMMM yyyy", "MMMM d, yyyy"), words())) + ", " + Hours.text((Math.floorMod(a.time, 86400L) / 60).toInt()) + " UTC"
                 if (s.track.size > 1) Slider(i.toFloat(), { view.pick = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(Storms.color(a.cat)), inactiveTrackColor = Color.White.copy(alpha = .22f)))
                 Text(label, color = Color.White, fontSize = 14.sp)

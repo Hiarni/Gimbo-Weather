@@ -169,7 +169,7 @@ fun TopShade() = Box(Modifier.fillMaxWidth().height(WindowInsets.safeBars.asPadd
 fun stamp(time: Long, now: Long, offset: Int): String {
     fun day(x: Long) = LocalDate.ofEpochDay(Math.floorDiv(x + offset, 86400L))
     val m = Math.floorMod(time + offset, 86400L) / 60
-    return (if (day(time) == day(now)) "" else dayName(day(time), day(now)) + " ") + "%02d:%02d".format(java.util.Locale.ROOT, m / 60, m % 60)
+    return (if (day(time) == day(now)) "" else dayName(day(time), day(now)) + " ") + Hours.text(m.toInt())
 }
 
 @Composable

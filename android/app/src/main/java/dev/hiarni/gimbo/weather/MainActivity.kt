@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
         setContent { WeatherTheme { Main(wish) } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); wish.value = i }
-    override fun onStart() { super.onStart()
+    override fun onStart() { super.onStart(); Hours.read(this)
         Store.places.value.firstOrNull { it.gps }?.let { old -> Locate.find(this) { l -> if (l != null) thread { val p = Locate.place(this, l)
             if (p.lat != old.lat || p.lon != old.lon) runOnUiThread { val at = Store.places.value.indexOfFirst { it.gps }; if (at >= 0) { Store.setPlaces(Store.places.value.toMutableList().also { it[at] = p }); Store.refresh(p, true) } } } } }
         Store.refreshAll(); Jobs.schedule(this)

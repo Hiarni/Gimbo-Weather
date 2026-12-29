@@ -25,11 +25,15 @@ import java.time.LocalTime
 /** Regelmäßiges Auffrischen: Wetter, Widgets, Hinweise, Sicherung und Update-Prüfung. Android bündelt die Läufe. */
 class Jobs : JobService() {
     private val stops = java.util.concurrent.ConcurrentHashMap<Int, Boolean>() // je Aufgabe, beide können zugleich laufen
-    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { runCatching { if (id == ONCE) widgets(applicationContext) { stops.containsKey(id) } else work(applicationContext) { stops.containsKey(id) } }; jobFinished(p, false) }.start(); return true }
+    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { runCatching { if (id == ONCE) widgets(applicationContext) { stops.containsKey(id) } else if (id == DAY) { Store.init(applicationContext); midnight(applicationContext); Widgets.placed(applicationContext).forEach { (w, k) -> if (k != WidgetKind.RADAR) runCatching { Widgets.update(applicationContext, w, k) } } } else work(applicationContext) { stops.containsKey(id) } }; jobFinished(p, false) }.start(); return true }
     override fun onStopJob(p: JobParameters): Boolean { stops[p.jobId] = true; return false }
 
     companion object {
-        private const val ID = 1; private const val ONCE = 2
+        private const val ID = 1; private const val ONCE = 2; private const val DAY = 3
+        /** Kurz nach Mitternacht stellen alle Widgets auf den neuen Tag um, ohne Netz. */
+        fun midnight(c: Context) { val js = c.getSystemService(JobScheduler::class.java); if (Widgets.placed(c).isEmpty()) { js.cancel(DAY); return }
+            val wait = untilTomorrow(java.time.ZonedDateTime.now()); js.schedule(JobInfo.Builder(DAY, ComponentName(c, Jobs::class.java)).setMinimumLatency(wait).setOverrideDeadline(wait + 300_000).setPersisted(true).build()) }
+        internal fun untilTomorrow(now: java.time.ZonedDateTime) = java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay(now.zone)).toMillis() + 5_000
         /** Wunsch, der kam, während die Aufgabe schon lief: sie macht dann noch eine Runde. */
         private val again = java.util.concurrent.atomic.AtomicBoolean()
         /** Widgets einmal bald mit Netz auffrischen. Ein Widget-Empfänger selbst darf nicht auf das Netz warten. */
@@ -47,6 +51,7 @@ class Jobs : JobService() {
         fun schedule(c: Context) {
             val s = Store.settings.value; val js = c.getSystemService(JobScheduler::class.java)
             val alerts = s.notifyFlash || s.notifyAurora || s.notifyGolden || s.notifyWarn || s.notifyRain || s.notifyMorning || s.notifyStorm
+            midnight(c)
             if (Store.places.value.isEmpty() || (!alerts && s.updates == "off" && s.backupUri.isEmpty() && Widgets.placed(c).isEmpty())) { js.cancel(ID); return }
             val min = if (s.notifyRain || s.notifyFlash) 15 else if (s.notifyMorning || s.notifyGolden) minOf(s.every, 60) else s.every; val every = min * 60_000L
             // Unverändert: laufenden Takt nicht neu beginnen, sonst rückt der nächste Lauf bei jedem Öffnen weiter

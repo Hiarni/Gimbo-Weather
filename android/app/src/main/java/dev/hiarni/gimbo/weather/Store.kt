@@ -39,7 +39,7 @@ object Store {
 
     val prefs get() = app.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
-    fun init(ctx: Context) { if (!ready) start(ctx) }
+    fun init(ctx: Context) { Hours.read(ctx); if (!ready) start(ctx) }
     @Synchronized private fun start(ctx: Context) {
         if (ready) return
         app = ctx.applicationContext

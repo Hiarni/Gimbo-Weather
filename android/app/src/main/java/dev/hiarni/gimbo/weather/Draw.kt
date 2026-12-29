@@ -136,7 +136,7 @@ object Draw {
         val k = ink(look, 13f); val s = ink(look, 12f, look.dim(.85f), align = Paint.Align.CENTER)
         for (i in hs.indices step 4) {
             icon(c, Kind.of(hs[i].code), hs[i].day, x(i) - 9, 0f, 20f, look, 1.9f)
-            text(c, look.units.temp(hs[i].temp), x(i) - 7, y(hs[i].temp) - 7, k); text(c, "%02d".format(Locale.ROOT, f.clock(hs[i].time).toInt()), x(i), 113f, s)
+            text(c, look.units.temp(hs[i].temp), x(i) - 7, y(hs[i].temp) - 7, k); text(c, Hours.short(f.clock(hs[i].time).toInt()), x(i), 113f, s)
         }
     }
 

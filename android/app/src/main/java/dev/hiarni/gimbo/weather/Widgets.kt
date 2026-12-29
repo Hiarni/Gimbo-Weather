@@ -88,7 +88,7 @@ object Widgets {
         val b = render(c, k, l, k.w, k.h, s); if (k != WidgetKind.CLOCK) return b
         val g = Canvas(b); g.scale(s, s); val look = l.look(Units(Store.settings.value)); val f = l.scale / 100f; val size = min(k.h * .62f, k.w * .34f) * f; val x = k.w / 2f; val y = k.h / 2f + size * .22f
         val z = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(Demo.now()), java.time.ZoneId.systemDefault())
-        g.drawText("%02d".format(Locale.ROOT, z.hour), x, y, Draw.ink(look, size, look.ink, Draw.thin, Paint.Align.RIGHT)); g.drawText("%02d".format(Locale.ROOT, z.minute), x, y, Draw.ink(look, size, if (l.color) (if (l.ink == "dark") 0xFF5E8A3C.toInt() else Look.MOSS) else look.dim(.75f), Draw.thin))
+        g.drawText("%02d".format(Locale.ROOT, if (Hours.full) z.hour else (z.hour + 11) % 12 + 1), x, y, Draw.ink(look, size, look.ink, Draw.thin, Paint.Align.RIGHT)); g.drawText("%02d".format(Locale.ROOT, z.minute), x, y, Draw.ink(look, size, if (l.color) (if (l.ink == "dark") 0xFF5E8A3C.toInt() else Look.MOSS) else look.dim(.75f), Draw.thin))
         val temp = report(l)?.forecast?.at(Demo.now())?.let { "  ·  " + look.units.temp(it.temp) }.orEmpty()
         Draw.text(g, z.format(java.time.format.DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), Locale.getDefault())) + temp, x, y + size * .36f, Draw.ink(look, min(size * .24f, k.w * .068f * f), align = Paint.Align.CENTER), k.w - 20f)
         return b }
@@ -133,7 +133,7 @@ object Widgets {
         val last = runCatching { Radar.past().lastOrNull() }.getOrNull(); val sat = Sources.satellite(); val paint = MapPainter()
         // Im Widget wartet niemand auf Kacheln: erst laden, dann zeichnen
         Tiles.loadNow(paint.wanted(m, sat, 1.0) + last?.source?.let { paint.wanted(m, it, 0.0) }.orEmpty())
-        paint.draw(g, m, MapLook(listOf(sat), last?.source), 1.0, u, null, null, emptyList()); paint.cities(g, m, p, null); paint.mark(g, m, p)
+        paint.draw(g, m, MapLook(listOf(sat), last?.source), 1.0, u, null, null, emptyList()); paint.cities(g, m, p, null, android.graphics.RectF(0f, h - 30, 130f, h)); paint.mark(g, m, p) // unten links steht die Zeit
         val f = (Store.reports[p.id] ?: Store.cached(p))?.forecast; val label = if (last == null) t("Kein Radar", "No radar") else "Radar " + stamp(last.time, last.time, f?.off(last.time) ?: (java.util.TimeZone.getDefault().getOffset(last.time * 1000) / 1000)).ifEmpty { "" }
         val look = Look(-1, shadow = true, units = u); Draw.text(g, label, 12f, h - 12, Draw.ink(look, 13f))
     }

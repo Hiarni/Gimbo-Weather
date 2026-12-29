@@ -77,7 +77,7 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
     fun date(time: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(time + off(time), 86400L))
     /** Datum eines Tageswerts: Open-Meteo zählt alle Tage ab Mitternacht im Versatz des Abrufs, auch hinter der Zeitumstellung. */
     fun day(time: Long): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(time + offset, 86400L))
-    fun hm(time: Long): String = (Math.floorMod(time + off(time), 86400L) / 60).let { "%02d:%02d".format(Locale.ROOT, it / 60, it % 60) }
+    fun hm(time: Long): String = (Math.floorMod(time + off(time), 86400L) / 60).toInt().let(Hours::text)
 
     /** Auf- und Untergang als Stunden für [arcOf]: 0 bis 0 in der Polarnacht, 0 bis 24 am Polartag. */
     fun sun(d: Day): Pair<Double, Double> = if (d.sunrise == 0L || d.sunset == 0L) 6.0 to 18.0 else if (d.sunset <= d.sunrise) 0.0 to 0.0 else if (d.sunset - d.sunrise >= 86400) 0.0 to 24.0 else clock(d.sunrise) to clock(d.sunset)

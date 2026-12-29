@@ -243,4 +243,16 @@ class WeatherTest {
         assertEquals(2, Notes.compare(listOf(w("7", 2, 1, 5), w("8", 2, 1, 9)), emptyList(), 2, "x", h).first.map { it.second }.toSet().size)
         val open = listOf(Warning("o", "Frost", 2, 0, OPEN, "", "")); val t = Notes.compare(open, emptyList(), 2, "x", h).second; assertTrue(Notes.compare(open, t, 2, "x", 9 * h).first.isEmpty())
     }
+    @Test fun hours_follow_the_phone() {
+        try { Hours.full = false; val u = Forecast(f.now, f.hours, f.days, emptyList(), 0, 0.0)
+            assertEquals(listOf("12:00 AM", "9:05 AM", "12:00 PM", "3:05 PM", "11:59 PM"), listOf(0L, 545, 720, 905, 1439).map { u.hm(it * 60).replace('\u00A0', ' ') }); assertEquals(listOf("12 AM", "11 AM", "12 PM", "10 PM"), listOf(0, 11, 12, 22).map { Hours.short(it).replace('\u00A0', ' ') })
+            assertEquals("3:05 PM", stamp(905 * 60, 0, 0).replace('\u00A0', ' '))
+        } finally { Hours.full = true }
+        assertEquals("15:05", stamp(905 * 60, 0, 0)); assertEquals("03", Hours.short(3))
+    }
+    @Test fun widgets_wake_right_after_midnight() {
+        fun wait(s: String) = Jobs.untilTomorrow(java.time.ZonedDateTime.parse(s)) / 1000
+        assertEquals(65L, wait("2026-12-29T23:59:00+01:00[Europe/Vienna]")); assertEquals(86405L, wait("2026-12-29T00:00:00+01:00[Europe/Vienna]"))
+        assertEquals(23 * 3600 + 5L, wait("2027-03-28T00:00:00+01:00[Europe/Vienna]")) // Tag der Zeitumstellung
+    }
 }
