@@ -53,7 +53,8 @@ object Sources {
         }
     }
     /** So alt ist das letzte Bild des Wolkenfilms: Amerika liefert ältere Bilder erst nach gut zwei Stunden, Ostasien nach einer. */
-    fun filmLag(lon: Double) = when { lon in -30.0..67.5 -> 35 * 60L; lon < -30 -> 150 * 60L; else -> 70 * 60L }
+    // Auf Stufe 4 reicht die Kachel des amerikanischen Satelliten bis 22,5° West
+    fun filmLag(lon: Double) = when { lon in -22.5..67.5 -> 35 * 60L; lon < -22.5 -> 150 * 60L; else -> 70 * 60L }
     /** Sechs Stunden, in Europa alle 20 Minuten, sonst alle 40: dort sind die Bilder zehnmal so groß. */
     fun filmTimes(lag: Long, now: Long = nowSec()): List<Long> { val step = if (lag == 35 * 60L) 1200L else 2400L; val e = (now - lag) / step * step; return (21600 / step downTo 0L).map { e - it * step } }
     /** Ein Bild des Wolkenfilms, eine Stufe gröber als das stehende, damit alle in den Speicher passen. */

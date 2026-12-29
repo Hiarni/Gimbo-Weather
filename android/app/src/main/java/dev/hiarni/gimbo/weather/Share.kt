@@ -40,14 +40,16 @@ object Share {
         mid("Gimbo Weather · " + t("Daten: Open-Meteo", "Data: Open-Meteo"), 438f, 11f, .8f); return b
     }
 
+    private val busy = java.util.concurrent.atomic.AtomicBoolean()
     /** Legt das Bild in den Zwischenspeicher und öffnet die Auswahl von Android. */
-    fun send(c: Context, p: Place, f: Forecast, time: Long) = thread { runCatching {
+    fun send(c: Context, p: Place, f: Forecast, time: Long) { if (busy.compareAndSet(false, true)) thread { runCatching {
         Draw.init(c); val dir = File(c.cacheDir, "share").apply { mkdirs() }; dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600_000 }?.forEach { it.delete() }
         val file = File(dir, "${t("Wetter", "Weather")}-$time.jpg"); file.outputStream().use { image(p, f, time).compress(Bitmap.CompressFormat.JPEG, 93, it) }
         val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", file)
         val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri("", uri) }
         c.startActivity(Intent.createChooser(send, t("Wetterbild teilen", "Share weather picture")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } }
+    }.onFailure { android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, t("Das Bild ließ sich nicht erstellen.", "Couldn't create the picture."), android.widget.Toast.LENGTH_LONG).show() } }
+        Thread.sleep(700); busy.set(false) } } // bis die Auswahl offen ist, zählt ein zweites Tippen nicht
 }
 
 @Composable

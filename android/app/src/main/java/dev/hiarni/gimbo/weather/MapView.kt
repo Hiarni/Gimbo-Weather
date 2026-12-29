@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +46,7 @@ import kotlin.math.roundToInt
 /** Ausschnitt der Karte: Mitte in Mercator, Zoomstufe wie üblich (256 dp je Kachel). */
 class MapState(lat: Double, lon: Double, zoom: Double) {
     var x by mutableDoubleStateOf(Mercator.x(lon)); var y by mutableDoubleStateOf(Mercator.y(lat)); var z by mutableDoubleStateOf(zoom)
-    var w = 0f; var h = 0f; var density = 1f
+    var w by mutableFloatStateOf(0f); var h = 0f; var density = 1f
     /** Sind alle sichtbaren Kacheln einer Quelle geladen? Setzt die Karte. */
     var ready: (TileSource) -> Boolean = { true }
     /** Wartet beim Abspielen kurz auf das nächste Bild, damit kein halbes erscheint. */
