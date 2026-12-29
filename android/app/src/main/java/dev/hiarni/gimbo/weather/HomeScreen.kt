@@ -188,7 +188,7 @@ private fun CardsHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit) {
             Box(Modifier.fillMaxWidth(), Alignment.Center) { ArcLine(f, time, peek, look.units, c.onSurface) { peek = it } }
         }
         Spacer(Modifier.height(10.dp)); Details(p, r, time, false, look)
-        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp); ShareButton(p, r, time, c.onSurface) }
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f, false)); ShareButton(p, r, time, c.onSurface) }
     }
 }
 
@@ -201,8 +201,8 @@ private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, ope
     var at by remember { mutableIntStateOf(0) }
     LaunchedEffect(frames, active) { if (active && Store.settings.value.motion) while (frames.isNotEmpty()) { life.seen(); ((at + 1) % frames.size).let { k -> m.await(frames[k].source); at = k }; delay(if (at == frames.size - 1) 1600 else 420) } else at = (frames.size - 1).coerceAtLeast(0) }
     Box(Modifier.fillMaxSize().background(c.background)) {
-        val head = if (isLow()) 170.dp else 380.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom)) {
+        val head = if (isLow()) 170.dp else 380.dp; val scroll = rememberScrollState(); val edge = with(androidx.compose.ui.platform.LocalDensity.current) { (head - 60.dp).toPx() }; val over by remember(edge) { derivedStateOf { scroll.value > edge } }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = bottom)) {
             Box(Modifier.fillMaxWidth().height(head)) {
                 val sat = remember(time / 600) { Sources.satellite(time) }
                 WeatherMap(m, MapLook(listOf(sat), frames.getOrNull(at)?.source, Radar.ahead(frames, at)), Modifier.fillMaxSize(), look.units, still = true, description = t("Radar um ${p.name}, öffnet die Karte", "Radar around ${p.name}, opens the map"), mark = p)
@@ -218,9 +218,11 @@ private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, ope
                     Text(look.units.temp(n.temp), color = c.onSurface, fontFamily = Jost, fontSize = 54.sp)
                 }
                 Warned(r, time, false); FlashLine(r, time, false); Spacer(Modifier.height(10.dp)); Details(p, r, time, false, look)
-                Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp); ShareButton(p, r, time, c.onSurface) }
+                Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.weight(1f, false)); ShareButton(p, r, time, c.onSurface) }
             }
         }
+        // Die hellen Zeichen der Statusleiste brauchen auch über den Karten dunklen Grund
+        if (over) Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Color(0xE0041822)))
     }
 }
 
@@ -279,7 +281,9 @@ fun Card(modifier: Modifier = Modifier, title: String? = null, glass: Boolean = 
 private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look) {
     val f = r.forecast; val u = look.units; val n = f.at(time); val today = f.today(time); val d = f.days[today]; val ink = Color(look.ink); val dim = ink.copy(alpha = .72f)
     var day by rememberSaveable(p.id) { mutableIntStateOf(-1) }
-    LaunchedEffect(p.lat, p.lon, r.loaded / 10800) { withContext(Dispatchers.IO) { runCatching { Extra.load(p) } } }
+    // Mit jeder neuen Prognose: hat es beim ersten Mal nicht geklappt, kommt es so nach. Frisches liegt drei Stunden im Zwischenspeicher
+    val models = "models" !in Store.settings.value.hide; val wet = "water" !in Store.settings.value.hide
+    LaunchedEffect(p.lat, p.lon, r.loaded, models, wet) { withContext(Dispatchers.IO) { runCatching { Extra.load(p, models, wet) } } }
     val sure = if ("models" in Store.settings.value.hide) emptyList() else Extra.sure[Extra.key(p)].orEmpty()
     BoxWithConstraints(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
         val two = maxWidth >= 640.dp
