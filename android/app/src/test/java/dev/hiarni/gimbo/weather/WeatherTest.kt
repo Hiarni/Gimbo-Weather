@@ -143,4 +143,10 @@ class WeatherTest {
         assertEquals("Schwere Sturmböen", Net.calm("SCHWERE STURMBÖEN", true)); assertEquals("Schweres Gewitter mit Hagel", Net.calm("SCHWERES GEWITTER mit HAGEL", true))
         assertEquals("Severe gale-force gusts", Net.calm("SEVERE GALE-FORCE GUSTS", false))
     }
+
+    @Test fun preloading_survives_an_empty_radar_list() {
+        assertTrue(Radar.ahead(emptyList(), -1).isEmpty()); assertTrue(Radar.ahead(emptyList(), 0).isEmpty())
+        val l = (0L..3L).map { Frame(it, Sources.dwd(it), "DWD") }
+        assertEquals(listOf(l[3], l[0], l[1]).map { it.source }, Radar.ahead(l, 2)); assertEquals(3, Radar.ahead(l, -1).size)
+    }
 }

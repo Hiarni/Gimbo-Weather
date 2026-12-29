@@ -187,16 +187,16 @@ private fun CardsHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit) {
 @Composable
 private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, openMap: () -> Unit, active: Boolean) {
     val time = clockNow(); val f = r.forecast; val c = MaterialTheme.colorScheme; val look = look(); val n = f.at(time)
-    val m = remember(p.id) { MapState(p.lat - .6, p.lon, 5.6) }
+    val m = remember(p.lat, p.lon) { MapState(p.lat - .6, p.lon, 5.6) } // nicht p.id: „Mein Standort“ behält sie an jedem Ort
     val frames by produceState(emptyList<Frame>()) { while (true) { withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }?.let { value = it }; delay(300_000) } }
     var at by remember { mutableIntStateOf(0) }
-    LaunchedEffect(frames, active) { if (active && Store.settings.value.motion) while (frames.isNotEmpty()) { ((at + 1) % frames.size).let { k -> m.await(frames[k].source); at = k }; delay(if (at == frames.size - 1) 1600 else 420) } else at = frames.size - 1 }
+    LaunchedEffect(frames, active) { if (active && Store.settings.value.motion) while (frames.isNotEmpty()) { ((at + 1) % frames.size).let { k -> m.await(frames[k].source); at = k }; delay(if (at == frames.size - 1) 1600 else 420) } else at = (frames.size - 1).coerceAtLeast(0) }
     Box(Modifier.fillMaxSize().background(c.background)) {
         val head = if (isLow()) 170.dp else 380.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottom)) {
             Box(Modifier.fillMaxWidth().height(head)) {
                 val sat = remember(time / 600) { Sources.satellite(time) }
-                WeatherMap(m, MapLook(listOf(sat), frames.getOrNull(at)?.source, (frames.drop(at + 1) + frames.take(at)).mapNotNull { it.source }), Modifier.fillMaxSize(), look.units, still = true, description = t("Radar um ${p.name}, öffnet die Karte", "Radar around ${p.name}, opens the map"), mark = p)
+                WeatherMap(m, MapLook(listOf(sat), frames.getOrNull(at)?.source, Radar.ahead(frames, at)), Modifier.fillMaxSize(), look.units, still = true, description = t("Radar um ${p.name}, öffnet die Karte", "Radar around ${p.name}, opens the map"), mark = p)
                 Box(Modifier.fillMaxSize().clickable(onClickLabel = t("Karte öffnen", "Open map"), onClick = openMap))
                 frames.getOrNull(at)?.let { Text("Radar " + f.hm(it.time), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeBars).padding(12.dp).clip(CircleShape).background(Color(0xB3041822)).padding(horizontal = 12.dp, vertical = 6.dp)) }
             }
@@ -362,8 +362,8 @@ private fun Rain(f: Forecast, time: Long, glass: Boolean, look: Look) {
 @Composable
 private fun Models(p: Place, f: Forecast, glass: Boolean, look: Look) {
     var on by rememberSaveable(p.id) { mutableStateOf(false) }; val ink = Color(look.ink); val dim = ink.copy(alpha = .72f)
-    var data by remember(p.id) { mutableStateOf<Map<String, List<Triple<Long, Double, Double>>>?>(null) }; var bad by remember { mutableStateOf(false) }
-    if (on && data == null && !bad) LaunchedEffect(p.id) { val x = withContext(Dispatchers.IO) { runCatching { Net.compare(p) }.getOrNull() }; if (x == null) bad = true else data = x }
+    var data by remember(p.lat, p.lon) { mutableStateOf<Map<String, List<Triple<Long, Double, Double>>>?>(null) }; var bad by remember(p.lat, p.lon) { mutableStateOf(false) }
+    if (on && data == null && !bad) LaunchedEffect(p.lat, p.lon) { val x = withContext(Dispatchers.IO) { runCatching { Net.compare(p) }.getOrNull() }; if (x.isNullOrEmpty()) bad = true else data = x }
     Card(Modifier.fillMaxWidth(), t("Wie sicher ist das?", "How certain is this?"), glass) {
         if (!on) GimboPill(t("Modelle vergleichen", "Compare models"), ink) { bad = false; on = true }
         else if (bad) { Text(t("Der Vergleich ließ sich nicht laden.", "Couldn't load the comparison."), color = dim, fontSize = 14.sp); Spacer(Modifier.height(8.dp)); GimboPill(t("Nochmal versuchen", "Try again"), ink) { bad = false } }

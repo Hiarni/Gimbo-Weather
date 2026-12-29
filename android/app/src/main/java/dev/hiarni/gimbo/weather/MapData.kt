@@ -111,6 +111,9 @@ object Radar {
     fun parse(o: JSONObject): List<Frame> { val host = o.getString("host"); require(host.startsWith("https://"))
         return o.getJSONObject("radar").optJSONArray("past").objects().map { Frame(it.getLong("time"), Sources.radar(host, it.getString("path")), "RainViewer") } }
 
+    /** Zum Vorladen: erst die Bilder nach [at], dann die davor. */
+    fun ahead(l: List<Frame>, at: Int): List<TileSource> { val i = at.coerceIn(0, maxOf(0, l.size - 1)); return (l.drop(i + 1) + l.take(i)).mapNotNull { it.source } }
+
     fun dwdCovers(lat: Double, lon: Double) = lat in 46.2..55.5 && lon in 3.5..15.6
     fun timeline(past: List<Frame>, now: Long, dwd: Boolean): List<Frame> {
         val last = past.lastOrNull()?.time ?: now
