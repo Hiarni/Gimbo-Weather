@@ -117,7 +117,7 @@ object Draw {
         for (i in 0 until n) {
             val d = f.days.getOrNull(from + i) ?: break; val x = 64f * i + 32; val date = f.date(d.time)
             text(c, dayName(date, today), x, 14f, ink(look, 15f, align = Paint.Align.CENTER), 60f)
-            text(c, date.dayOfMonth.toString() + ".", x, 29f, ink(look, 12f, look.dim(), align = Paint.Align.CENTER))
+            text(c, dayNumber(date), x, 29f, ink(look, 12f, look.dim(), align = Paint.Align.CENTER))
             icon(c, Kind.of(d.code), true, x - 17, 35f, 34f, look)
             text(c, look.units.temp(d.max), x + 2, 87f, ink(look, 17f, align = Paint.Align.CENTER)); text(c, look.units.temp(d.min), x + 2, 104f, ink(look, 13f, look.dim(), align = Paint.Align.CENTER))
         }
@@ -152,7 +152,7 @@ object Draw {
             val from = f.today(time); val ds = f.days.drop(from).take(rows); val lo = ds.minOf { it.min }; val hi = ds.maxOf { it.max }
             ds.forEachIndexed { i, d ->
                 val y = i * 28f; val date = f.date(d.time); val span = max(1.0, hi - lo)
-                text(c, dayName(date, f.date(time)) + if (i > 0) " ${date.dayOfMonth}." else "", 4f, y + 20, ink(look, 16f), 74f)
+                text(c, dayName(date, f.date(time)) + if (i > 0) " ${dayNumber(date)}" else "", 4f, y + 20, ink(look, 16f), 74f)
                 icon(c, Kind.of(d.code), true, 84f, y + 2, 24f, look)
                 text(c, look.units.temp(d.min), 152f, y + 20, ink(look, 16f, look.dim(), align = Paint.Align.RIGHT)); text(c, look.units.temp(d.max), 326f, y + 20, ink(look, 16f, align = Paint.Align.RIGHT))
                 range(c, 164f, y + 12, 118f, 5f, ((d.min - lo) / span).toFloat(), ((d.max - lo) / span).toFloat(), look)

@@ -158,7 +158,7 @@ fun Travel(close: () -> Unit) {
         Text(t("Markiert ist je Tag der Ort mit dem schönsten Wetter: warm, trocken, sonnig.", "Each day the place with the nicest weather is marked: warm, dry, sunny."), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(start = 6.dp, bottom = 10.dp))
         val across = rememberScrollState()
         Column(Modifier.widthIn(max = 1000.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).verticalScroll(rememberScrollState())) {
-            Row(Modifier.padding(start = 16.dp, top = 12.dp)) { Spacer(Modifier.width(96.dp)); Row(Modifier.horizontalScroll(across)) { for (d in dates) Text(dayName(d, start) + "\n" + d.dayOfMonth + ".", color = c.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.width(66.dp)) } }
+            Row(Modifier.padding(start = 16.dp, top = 12.dp)) { Spacer(Modifier.width(96.dp)); Row(Modifier.horizontalScroll(across)) { for (d in dates) Text(dayName(d, start) + "\n" + dayNumber(d), color = c.onSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.width(66.dp)) } }
             list.forEachIndexed { k, (p, _) -> if (k > 0) HorizontalDivider(Modifier.padding(start = 16.dp), .7.dp, c.outlineVariant)
                 Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(p.name, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp).padding(end = 8.dp))
                     Row(Modifier.horizontalScroll(across)) { days[k].forEachIndexed { i, d -> val best = top[i] == k && list.size > 1

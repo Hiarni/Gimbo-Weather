@@ -202,6 +202,8 @@ fun beaufort(kmh: Double): Int = listOf(1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 10
 fun compass(deg: Double): String = if (deg.isNaN()) "" else
     (if (Locale.getDefault().language == "de") listOf("N", "NO", "O", "SO", "S", "SW", "W", "NW") else listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW"))[Math.floorMod((deg / 45).roundToInt(), 8)]
 
+/** „17.“, englisch „17“. */
+fun dayNumber(d: LocalDate) = t("${d.dayOfMonth}.", "${d.dayOfMonth}")
 fun dayName(d: LocalDate, today: LocalDate, long: Boolean = false): String = when (d) {
     today -> t("Heute", "Today")
     else -> d.dayOfWeek.getDisplayName(if (long) java.time.format.TextStyle.FULL else java.time.format.TextStyle.SHORT, Locale.getDefault()).removeSuffix(".")

@@ -286,7 +286,7 @@ private fun Details(p: Place, r: Report, time: Long, glass: Boolean, look: Look)
                     val date = f.date(x.time)
                     Column(Modifier.animateContentSize()) {
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = t("Tagesverlauf", "Hourly")) { day = if (day == i) -1 else i }.heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(dayName(date, f.date(time)) + if (i > 0) " ${date.dayOfMonth}." else "", color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(dayName(date, f.date(time)) + if (i > 0) " ${dayNumber(date)}" else "", color = ink, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
                             Painted(kindName(x.code), Modifier.size(28.dp)) { c, w, _ -> Draw.icon(c, Kind.of(x.code), true, 0f, 0f, w, look) }
                             Text(if (x.chance >= 20) u.percent(x.chance) else "", color = if (glass) Color(0xFF9ADBFA) else MaterialTheme.colorScheme.primary, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 42.dp).padding(end = 6.dp))
                             Text(u.temp(x.min), color = dim, fontSize = 15.sp, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 36.dp))
