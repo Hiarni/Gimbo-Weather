@@ -164,8 +164,9 @@ fun StormScreen(bottom: Dp) {
     val storm = picked?.let { id -> live?.firstOrNull { it.id == id } ?: archive.firstOrNull { it.id == id } }
     val full = storm != null && !LocalWide.current; DisposableEffect(full) { StormMemory.full = full; onDispose { StormMemory.full = false } }
     androidx.activity.compose.BackHandler(storm != null && !LocalWide.current) { StormMemory.view = null; picked = null }
-    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { bad = false; again++ }) { StormMemory.view = null; picked = it } }
-    if (LocalWide.current) Row(Modifier.fillMaxSize()) { list(Modifier.width(340.dp)); Box(Modifier.weight(1f)) { val s = storm ?: active.firstOrNull() ?: archive.firstOrNull(); if (s != null) key(s.id) { StormMap(s, bottom, null) } } }
+    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { bad = false; again++ }) { if (StormMemory.view?.id != it) StormMemory.view = null; picked = it } }
+    if (LocalWide.current) Row(Modifier.fillMaxSize()) { list(Modifier.width(340.dp)); Box(Modifier.weight(1f)) { val s = storm ?: if (picked == null || (live != null && archive.isNotEmpty())) active.firstOrNull() ?: archive.firstOrNull() else null // gewählter lädt noch: keinen anderen dazwischen
+        if (s != null) key(s.id) { StormMap(s, bottom, null) } } }
     else if (storm != null) key(storm.id) { StormMap(storm, bottom) { StormMemory.view = null; picked = null } } else list(Modifier.fillMaxSize())
 }
 
