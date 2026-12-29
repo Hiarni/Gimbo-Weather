@@ -68,6 +68,11 @@ fun clockNow(): Long { var n by remember { mutableLongStateOf(Demo.now()) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { n = Demo.now(); onPauseOrDispose { } }
     LaunchedEffect(Unit) { while (true) { delay(30_000); n = Demo.now() } }; return n }
 
+/** Energiesparmodus an? Beim Zurückkehren neu gefragt. */
+@Composable
+private fun saving(): Boolean { val p = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.os.PowerManager::class.java); var on by remember { mutableStateOf(p.isPowerSaveMode) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { on = p.isPowerSaveMode; onPauseOrDispose { } }; return on }
+
 /** Zeichnung aus [Draw] in Compose. */
 @Composable
 fun Painted(description: String, modifier: Modifier, draw: (android.graphics.Canvas, Float, Float) -> Unit) =
@@ -121,9 +126,9 @@ fun Landscape(f: Forecast, time: Long, active: Boolean, modifier: Modifier = Mod
             }
         }
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (s.motion && active && !s.photo && Sky.moves(kind)) {
+        if (s.motion && active && !s.photo && Sky.moves(kind) && !saving()) {
             var tick by remember { mutableFloatStateOf(0f) }
-            LaunchedEffect(kind) { var last = 0L; val start = System.nanoTime(); while (true) withFrameNanos { if (it - last > 30_000_000) { last = it; tick = (System.nanoTime() - start) / 1e9f } } }
+            LaunchedEffect(kind) { val start = System.nanoTime(); while (true) { withFrameNanos { tick = (System.nanoTime() - start) / 1e9f }; delay(26) } } // rund 30 Bilder, auch bei 120 Hz dazwischen Ruhe
             Canvas(Modifier.fillMaxSize()) { val now = tick; drawIntoCanvas { c -> c.nativeCanvas.save(); c.nativeCanvas.scale(density, density); Sky.weather(c.nativeCanvas, size.width / density, size.height / density, kind, now + 1); c.nativeCanvas.restore() } }
         }
     }

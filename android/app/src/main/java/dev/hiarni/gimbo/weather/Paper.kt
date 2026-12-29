@@ -32,7 +32,7 @@ class Paper : WallpaperService() {
 
     private inner class Scene : Engine() {
         private val main = Handler(Looper.getMainLooper()); private val work = Executors.newSingleThreadExecutor()
-        private var image: Bitmap? = null; private var key = ""; private var w = 0; private var h = 0; private var gone = false; private val begin = System.nanoTime()
+        private var image: Bitmap? = null; private var bow: Bitmap? = null; private var bowKey = ""; private var key = ""; private var w = 0; private var h = 0; private var gone = false; private val begin = System.nanoTime()
         private val next = Runnable { draw() }
 
         override fun onCreate(s: SurfaceHolder) { super.onCreate(s); Store.init(this@Paper); Draw.init(this@Paper) }
@@ -58,7 +58,10 @@ class Paper : WallpaperService() {
             if (b != null) runCatching { val c = surfaceHolder.lockHardwareCanvas() ?: return@runCatching
                 try { c.drawBitmap(b, null, android.graphics.Rect(0, 0, w, h), null)
                     c.save(); c.scale(d, d); if (Sky.moves(kind)) Sky.weather(c, w / d, h / d, kind, if (moves) (System.nanoTime() - begin) / 1e9f else 4f); c.restore()
-                    if (s.paperArc && f != null) { val a = minOf(w * .62f, h * .5f); c.save(); c.translate((w - a) / 2, h * if (h > w) .26f else .12f); Draw.arc(c, a, a * .56f, f, now, Look(-1, units = Units(s), shadow = true)); c.restore() }
+                    if (s.paperArc && f != null) { val a = minOf(w * .62f, h * .5f); val rim = a * .08f // Platz für Schatten
+                        // Einmal je Stand zeichnen: bei Regen läuft das Bild 20-mal in der Sekunde
+                        val k = "$want ${s.temp} ${s.rain} ${s.wind} ${java.util.Locale.getDefault()}"; if (k != bowKey) { bowKey = k; bow = Bitmap.createBitmap((a + 2 * rim).toInt(), (a * .56f + 2 * rim).toInt(), Bitmap.Config.ARGB_8888).also { val g = android.graphics.Canvas(it); g.translate(rim, rim); Draw.arc(g, a, a * .56f, f, now, Look(-1, units = Units(s), shadow = true)) } }
+                        c.drawBitmap(bow!!, (w - a) / 2 - rim, h * (if (h > w) .26f else .12f) - rim, null) }
                 } finally { surfaceHolder.unlockCanvasAndPost(c) } }
             if (isVisible) main.postDelayed(next, if (moves && b != null) 50 else ((slot + 1) * 600 - now) * 1000 + 500)
         }

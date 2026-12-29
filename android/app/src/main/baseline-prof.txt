@@ -1,0 +1,3 @@
+# Startcode der App gleich beim Einspielen übersetzen lassen; die Bibliotheken bringen eigene Profile mit
+HSPLdev/hiarni/gimbo/weather/**;->**(**)**
+Ldev/hiarni/gimbo/weather/**;

@@ -115,8 +115,7 @@ fun WeatherMap(m: MapState, look: MapLook, modifier: Modifier = Modifier, units:
     SideEffect { m.ready = { s -> m.w > 0 && painter.wanted(m, s, min(bias, 0.0)).all { (_, k) -> Tiles.settled(s, k[0], k[1], k[2]) } } }
     var clock by remember { mutableLongStateOf(0L) }
     if (Store.settings.value.motion && ((look.wind && g != null) || over != null)) LaunchedEffect(look.wind, g, gi) {
-        var last = 0L
-        while (true) withFrameNanos { if (it - last > 30_000_000) { last = it; if (look.wind && g != null) wind.step(m, g, g.fields["u"]!![gi], g.fields["v"]!![gi]); clock = it } }
+        while (true) { withFrameNanos { if (look.wind && g != null) wind.step(m, g, g.fields["u"]!![gi], g.fields["v"]!![gi]); clock = it }; kotlinx.coroutines.delay(26) }
     }
     // Ohne Bewegung: einmal vorrechnen, dann stehen die Striche
     if (look.wind && g != null && !Store.settings.value.motion) LaunchedEffect(g, gi, m.x, m.y, m.z) { repeat(40) { wind.step(m, g, g.fields["u"]!![gi], g.fields["v"]!![gi]) }; clock++ }

@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 
-class App : Application() { override fun onCreate() { super.onCreate(); Store.init(this); Notes.channels(this); thread { Draw.init(this); Tiles.init(this); Atlas.load(this); Updater.cleanup(this) } }
+class App : Application() { override fun onCreate() { super.onCreate(); Store.init(this); Notes.channels(this) }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Tiles.trimMemory() } }
 
 /** Tablet oder Handy quer: Leiste an der Seite, Listen neben der Karte. */
@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.auto(TRANSPARENT, TRANSPARENT), SystemBarStyle.auto(TRANSPARENT, TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         Draw.init(this)
+        // Karte vorbereiten. Nicht in App: die läuft auch für jeden Hintergrundlauf an
+        val app = applicationContext; thread { Tiles.init(app); Atlas.load(app); if (b == null) Updater.cleanup(app) }
         // Nur für die README-Bilder: feste Uhrzeit, ausschließlich in Debug-Bauten
         if (BuildConfig.DEBUG) { Demo.clock = intent.getLongExtra("clock", 0); if (intent.hasExtra("widgets")) thread { Demo.widgets(applicationContext) } }
         // Der Ort aus Widget oder Hinweis gilt schon beim ersten Bild
