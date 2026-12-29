@@ -1,0 +1,112 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "dev.hiarni.gimbo.weather"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "dev.hiarni.gimbo.weather"
+        minSdk = 26
+        targetSdk = 36
+        versionName = "0.1.0"
+        // Aus der Version berechnet (1.2.3 -> 10203): Android installiert nur höhere Nummern
+        versionCode = versionName!!.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
+    }
+
+    // Schlüssel nicht im Repo (lokal ~/.gradle/gradle.properties, bei GitHub als Secret); ohne ihn baut Gradle mit dem Debug-Schlüssel.
+    val gimboKey = providers.gradleProperty("gimboStoreFile").orNull
+    signingConfigs {
+        if (gimboKey != null) create("gimbo") {
+            storeFile = file(gimboKey)
+            storePassword = providers.gradleProperty("gimboStorePassword").get()
+            keyAlias = "gimbo"
+            keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.findByName("gimbo") ?: signingConfigs.getByName("debug")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("gimbo") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint {
+        fatal += setOf("NewApi", "InlinedApi")
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+}
+
+// Changelog und Lizenztexte in die App, damit sie offline lesbar bleiben (auf GitHub bleibt nur das neueste Release).
+// AGP 9 verbietet Provider in sourceSets, darum über die Variant-API.
+abstract class DocAssets : DefaultTask() {
+    @get:InputFile abstract val de: RegularFileProperty
+    @get:InputFile abstract val en: RegularFileProperty
+    @get:InputFile abstract val license: RegularFileProperty
+    @get:InputFile abstract val apache: RegularFileProperty
+    @get:InputFile abstract val ofl: RegularFileProperty
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = out.get().asFile
+        de.get().asFile.copyTo(dir.resolve("changelog.de.md"), overwrite = true)
+        en.get().asFile.copyTo(dir.resolve("changelog.en.md"), overwrite = true)
+        license.get().asFile.copyTo(dir.resolve("licenses/GPL-3.0.txt"), overwrite = true)
+        ofl.get().asFile.copyTo(dir.resolve("licenses/OFL-1.1.txt"), overwrite = true)
+        apache.get().asFile.copyTo(dir.resolve("licenses/Apache-2.0.txt"), overwrite = true)
+    }
+}
+val docAssets = tasks.register<DocAssets>("docAssets") {
+    val root = rootProject.layout.projectDirectory
+    de.set(root.file("../CHANGELOG.md"))
+    en.set(root.file("../CHANGELOG.en.md"))
+    license.set(root.file("../LICENSE"))
+    ofl.set(root.file("../LICENSES/OFL-1.1.txt"))
+    apache.set(root.file("../LICENSES/Apache-2.0.txt"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(docAssets, DocAssets::out) }
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    // Eingebaute Symbole (nur die benutzten bleiben nach dem Schrumpfen im APK)
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20261213") // org.json gibt es auf dem Handy, in Unit-Tests nur als Attrappe
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = false }
+}
+tasks.withType<Test>().configureEach {
+    jvmArgs("-Dfile.encoding=UTF-8")
+    outputs.upToDateWhen { false }
+    testLogging { events("failed", "skipped"); showStandardStreams = true; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

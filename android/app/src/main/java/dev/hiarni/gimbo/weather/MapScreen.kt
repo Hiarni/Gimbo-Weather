@@ -1,0 +1,189 @@
+package dev.hiarni.gimbo.weather
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.math.roundToInt
+
+/** Dunkle Fläche über der Karte; die Karte ist in beiden Designs dunkel. */
+val MapPanel = Color(0xE0071A25)
+
+@Composable
+fun MapButton(icon: ImageVector, name: String, onClick: () -> Unit) = Box(Modifier.size(48.dp).clip(CircleShape).background(MapPanel).clickable(onClickLabel = name, role = Role.Button, onClick = onClick), Alignment.Center) { Icon(icon, name, tint = Color.White) }
+
+@Composable
+fun MapChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Box(Modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (on) Color.White else MapPanel).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 11.dp), Alignment.Center) {
+    Text(text, color = if (on) Color(0xFF0B2030) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+}
+
+/** Die Karte merkt sich Ausschnitt und Daten, solange die App lebt. */
+object MapMemory { var state: MapState? = null; var place: String? = null; var grid: Grid? = null; var gridAt = 0L; var past: List<Frame> = emptyList(); var pastAt = 0L }
+
+class Spot(val lat: Double, val lon: Double, val now: Now?, val failed: Boolean = false)
+
+@Composable
+fun MapScreen(bottom: Dp) {
+    val s = Store.settings.value; val u = Units(s); val place = Store.places.value.getOrNull(Store.current.value)
+    val m = remember { MapMemory.state ?: MapState(place?.lat ?: 48.0, place?.lon ?: 12.0, 5.4).also { MapMemory.state = it } }
+    LaunchedEffect(place?.id) { if (place != null && MapMemory.place != place.id) { MapMemory.place = place.id; m.go(place.lat, place.lon, 5.4) } }
+    val on = s.mapLayers.toSet(); val gridOn = on.any { it in setOf("wind", "temp", "press") }
+    fun toggle(k: String, v: Boolean) = Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { if (it == k) v else it in x.mapLayers && !(v && k == "sat" && it == "photo") && !(v && k == "photo" && it == "sat") }) }
+
+    var now by remember { mutableLongStateOf(nowSec()) }
+    var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { while (true) { now = nowSec()
+        if (now - MapMemory.pastAt > 240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
+        delay(60_000) } }
+    val dwd by remember { derivedStateOf { Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
+    val radarOn = "radar" in on
+    val frames = remember(past, now / 600, dwd, radarOn) { if (radarOn) Radar.timeline(past, now, dwd) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
+    // Gemerkt wird die Zeit, nicht die Nummer: neue Bilder schieben die Leiste sonst weiter
+    var time by rememberSaveable { mutableLongStateOf(0L) }; var play by rememberSaveable { mutableStateOf(false) }
+    val nowIndex = frames.indexOfLast { it.time <= now }.coerceAtLeast(0)
+    val i = if (time == 0L || frames.isEmpty()) nowIndex else frames.indices.minBy { kotlin.math.abs(frames[it].time - time) }
+    val frame = frames.getOrNull(i)
+    val loop = if (radarOn) frames.indices.filter { frames[it].source != null } else frames.indices.toList().take(25)
+    LaunchedEffect(play, loop.size) { if (play && loop.isNotEmpty()) { var k = loop.indexOf(i).coerceAtLeast(0); val wait = when (s.mapSpeed) { "slow" -> 750L; "fast" -> 220L; else -> 420L }
+        while (true) { delay(if (k == loop.size - 1) wait * 3 else wait); k = (k + 1) % loop.size; m.await(frames.getOrNull(loop[k])?.source); time = frames[loop[k]].time } } }
+
+    // Modellgitter: laden, sobald gebraucht und der Ausschnitt länger als eine halbe Sekunde steht
+    var grid by remember { mutableStateOf(MapMemory.grid) }; var gridBusy by remember { mutableStateOf(false) }; var gridBad by remember { mutableStateOf(false) }
+    val needGrid = gridOn || (radarOn && frame != null && frame.source == null)
+    LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600) {
+        if (!needGrid) return@LaunchedEffect
+        delay(600); if (m.w == 0f) return@LaunchedEffect
+        val hw = m.w / m.world / 2; val hh = m.h / m.world / 2; val g = grid
+        val fine = g != null && g.x1 - g.x0 < hw * 2 * 3.2
+        if (g != null && fine && nowSec() - MapMemory.gridAt < 3600 && g.covers(m.x - hw, m.y - hh, m.x + hw, m.y + hh)) return@LaunchedEffect
+        gridBusy = true; gridBad = false
+        val rw = (hw * 1.45).coerceAtMost(.5); val x = withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() }
+        if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec() } else gridBad = true
+        gridBusy = false
+    }
+    var spot by remember { mutableStateOf<Spot?>(null) }
+    LaunchedEffect(spot?.lat, spot?.lon) { val q = spot ?: return@LaunchedEffect; if (q.now != null) return@LaunchedEffect
+        val r = withContext(Dispatchers.IO) { runCatching { Net.point(q.lat, q.lon) }.getOrNull() }; if (spot === q) spot = Spot(q.lat, q.lon, r, r == null) }
+
+    val sat = remember(now / 600) { Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
+    val base = if ("photo" in on) listOf(photo) else if ("sat" in on) listOf(sat) else emptyList()
+    val useGrid = grid.takeIf { needGrid }
+    Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
+        WeatherMap(m, MapLook(base, frame?.source?.takeIf { radarOn }, if (play && radarOn) loop.indexOf(i).coerceAtLeast(0).let { loop.drop(it + 1) + loop.take(it) }.mapNotNull { frames[it].source } else emptyList(), useGrid, frame?.time ?: now, "wind" in on, "temp" in on, "press" in on, radarOn && frame?.source == null, flash = if ("flash" in on) flash else null), Modifier.fillMaxSize(), u, mark = place,
+            description = t("Wetterkarte. Tippen zeigt die Werte an einer Stelle.", "Weather map. Tap for the values at a spot."), onTap = { a, b -> spot = if (spot != null) null else Spot(a, b, null) })
+        val low = isLow()
+        TopShade()
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(bottom = bottom)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+                for ((k, name) in listOf("radar" to "Radar", "sat" to t("Satellit", "Satellite"), "photo" to t("Tagesfoto", "Day photo"), "flash" to t("Blitze", "Lightning"), "wind" to "Wind", "temp" to t("Temperatur", "Temperature"), "press" to t("Luftdruck", "Pressure"))) MapChip(name, k in on) { toggle(k, it) }
+            }
+            if (offline && past.isEmpty() && radarOn) Note(t("Radar nicht erreichbar", "Radar unreachable")) else if (gridBad) Note(t("Modellwerte nicht erreichbar", "Model values unreachable")) else if (gridBusy && grid == null) Note(t("Modellwerte werden geladen …", "Loading model values …"))
+            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) { spot?.let { SpotCard(it, u, now) { spot = null } } }
+                Column(Modifier.padding(start = 10.dp), Arrangement.spacedBy(8.dp)) {
+                    if (place != null) MapButton(Icons.Rounded.MyLocation, t("Zu ${place.name}", "To ${place.name}")) { m.go(place.lat, place.lon, maxOf(m.z, 5.4)) }
+                    if (!low) { MapButton(Icons.Rounded.Add, t("Näher", "Zoom in")) { m.zoomBy(1.8) }; MapButton(Icons.Rounded.Remove, t("Weiter weg", "Zoom out")) { m.zoomBy(1 / 1.8) } }
+                }
+            }
+            if (on.isNotEmpty()) Column(Modifier.padding(12.dp).align(Alignment.CenterHorizontally).widthIn(max = 640.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MapPanel).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                if (radarOn || gridOn) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable { play = !play; if (play && time == 0L && loop.isNotEmpty()) time = frames[loop.first()].time }, Alignment.Center) { Icon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (play) t("Anhalten", "Pause") else t("Abspielen", "Play"), tint = Color.White) }
+                    Column(Modifier.weight(1f)) {
+                        val f = Store.reports[place?.id]?.forecast; val off = f?.offset ?: (java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)
+                        val label = frame?.let { stamp(it.time, now, off) }.orEmpty(); val origin = frame?.origin.orEmpty()
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(when { frame == null -> ""; frame.time > now + 300 -> t("Vorhersage, $origin", "Forecast, $origin"); radarOn -> origin; else -> t("Jetzt, $origin", "Now, $origin") }, color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
+                        }
+                        if (frames.size > 1) Slider(i.toFloat(), { play = false; time = frames[it.roundToInt().coerceIn(frames.indices)].time }, valueRange = 0f..(frames.size - 1f), modifier = Modifier.height(32.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
+                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF8FD3F0), inactiveTrackColor = Color.White.copy(alpha = .22f)))
+                    }
+                    if (time != 0L && i != nowIndex) Text(t("Jetzt", "Now"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable { play = false; time = 0 }.padding(horizontal = 12.dp, vertical = 12.dp))
+                }
+                if (!low) {
+                    if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E), listOf(t("Leicht", "Light"), t("Mäßig", "Moderate"), t("Stark", "Heavy")))
+                    if ("flash" in on) Text(t("Blitze um ${stamp(Sources.flashTime(now), now, offsetNow())}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${stamp(Sources.flashTime(now), now, offsetNow())}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
+                    if ("temp" in on) Legend(listOf(0xFF7B4FC9, 0xFF3D6BE0, 0xFF4FC3E8, 0xFF5FCF8C, 0xFFF4D35E, 0xFFF08A3C, 0xFFD43D4F), listOf(u.temp(-30.0), u.temp(0.0), u.temp(38.0)))
+                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA, ${stamp(Sources.satTime(now), now, java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)}", "Satellite: EUMETSAT, NASA, ${stamp(Sources.satTime(now), now, java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)}") else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
+                    if (credit.isNotEmpty()) Text(credit,
+                        color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun offsetNow() = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
+
+/** Dunkler Verlauf unter der Statusleiste, damit Uhr und Symbole auch über hellen Wolken lesbar sind. */
+@Composable
+fun TopShade() = Box(Modifier.fillMaxWidth().height(WindowInsets.safeBars.asPaddingValues().calculateTopPadding() + 26.dp).background(Brush.verticalGradient(listOf(Color(0xB3061620), Color(0x73061620), Color.Transparent))))
+
+/** „21:40“, an anderen Tagen mit Wochentag. */
+fun stamp(time: Long, now: Long, offset: Int): String {
+    fun day(x: Long) = LocalDate.ofEpochDay(Math.floorDiv(x + offset, 86400L))
+    val m = Math.floorMod(time + offset, 86400L) / 60
+    return (if (day(time) == day(now)) "" else dayName(day(time), day(now)) + " ") + "%02d:%02d".format(java.util.Locale.ROOT, m / 60, m % 60)
+}
+
+@Composable
+private fun Note(text: String) = Text(text, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp).clip(CircleShape).background(MapPanel).padding(horizontal = 14.dp, vertical = 8.dp))
+
+@Composable
+private fun Legend(colors: List<Long>, labels: List<String>) = Column(Modifier.padding(start = 12.dp, top = 6.dp)) {
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Brush.horizontalGradient(colors.map { Color(it) })))
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for (l in labels) Text(l, color = Color.White.copy(alpha = .8f), fontSize = 11.sp) }
+}
+
+@Composable
+private fun SpotCard(s: Spot, u: Units, now: Long, close: () -> Unit) {
+    val near = remember(s.lat, s.lon) { Atlas.near(s.lat, s.lon) }; var saved by remember(s.lat, s.lon) { mutableStateOf(false) }
+    Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(MapPanel).padding(start = 16.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text(near?.let { t("Bei ${it.name}", "Near ${it.name}") } ?: "%.2f, %.2f".format(s.lat, s.lon), color = Color.White.copy(alpha = .8f), fontSize = 13.sp, modifier = Modifier.weight(1f)); Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = close), Alignment.Center) { Icon(Icons.Rounded.Close, t("Schließen", "Close"), tint = Color.White, modifier = Modifier.size(20.dp)) } }
+        val n = s.now
+        if (n == null) Text(if (s.failed) t("Keine Verbindung", "No connection") else t("Wird geladen …", "Loading …"), color = Color.White, fontSize = 15.sp)
+        else {
+            Text("${u.tempFull(n.temp)}, ${kindName(n.code, n.day)}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Wind ${u.wind(n.wind)} aus ${compass(n.dir)}, Böen ${u.wind(n.gust)}\nLuftdruck ${u.pressure(n.pressure)}, Feuchte ${u.percent(n.humidity)}", "Wind ${u.wind(n.wind)} from ${compass(n.dir)}, gusts ${u.wind(n.gust)}\nPressure ${u.pressure(n.pressure)}, humidity ${u.percent(n.humidity)}"), color = Color.White.copy(alpha = .85f), fontSize = 13.sp, lineHeight = 19.sp)
+            if (Store.places.value.size < 30) Text(if (saved) t("Gespeichert", "Saved") else t("Als Ort speichern", "Save as place"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(enabled = !saved) {
+                saved = true; val a = Place.round(s.lat); val b = Place.round(s.lon); val near1 = near?.takeIf { kotlin.math.abs(it.lat - a) + kotlin.math.abs(it.lon - b) < .6 }
+                val p = Place("m$a,$b", near1?.name ?: "$a, $b", a, b, near1?.country.orEmpty()); MapMemory.place = p.id; Store.add(p) }.padding(vertical = 12.dp))
+        }
+    }
+}

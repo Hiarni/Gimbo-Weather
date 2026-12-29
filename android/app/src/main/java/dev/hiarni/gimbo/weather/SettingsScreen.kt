@@ -1,0 +1,329 @@
+package dev.hiarni.gimbo.weather
+
+import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings as System
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
+
+private fun set(f: (Settings) -> Settings) = Store.update(f)
+
+private class Block(val id: String, val icon: ImageVector, val title: String, val sub: String, val content: @Composable () -> Unit)
+
+@Composable
+fun SettingsScreen(bottom: Dp) {
+    val s = Store.settings.value; val c = MaterialTheme.colorScheme; var open by rememberSaveable { mutableStateOf("") }; var page by rememberSaveable { mutableStateOf("") }
+    BackHandler(page.isNotEmpty()) { page = "" }
+    val u = Units(s); val placed = Widgets.placed(LocalContext.current).size
+    val groups = listOf(
+        t("Aussehen", "Appearance") to listOf(
+            Block("look", Ic.Palette, t("Darstellung", "Display"), styleName(s.style)) { LookBlock(s) },
+            Block("widgets", Ic.Widgets, "Widgets", if (placed == 0) t("Neun Widgets zum Ablegen", "Nine widgets to place") else t("$placed auf dem Startbildschirm", "$placed on the home screen")) { WidgetBlock(s) },
+            Block("units", Icons.Rounded.Thermostat, t("Einheiten", "Units"), listOf(if (s.temp == "f") "°F" else "°C", u.windUnit, if (s.rain == "in") "in" else "mm", when (s.pressure) { "inhg" -> "inHg"; "mmhg" -> "mmHg"; else -> "hPa" }).joinToString(", ")) { UnitBlock(s) }),
+        t("Wetter", "Weather") to listOf(
+            Block("source", Icons.Rounded.CloudQueue, t("Wettermodell", "Weather model"), modelName(s.model)) { ModelBlock(s) },
+            Block("map", Icons.Rounded.Map, t("Karte", "Map"), t("Bildqualität, Datenverbrauch, Tempo", "Image quality, data use, speed")) { MapBlock(s) },
+            Block("notes", Ic.Bell, t("Warnungen und Hinweise", "Warnings and notices"), notesText(s)) { NotesBlock(s) }),
+        "App" to listOf(
+            Block("backup", Ic.Folder, t("Sicherung", "Backup"), t("Orte und Einstellungen", "Places and settings")) { BackupBlock(s) },
+            Block("privacy", Ic.Shield, t("Datenschutz", "Privacy"), t("Alle Verbindungen, Standort", "All connections, location")) { PrivacyBlock() },
+            Block("about", Ic.Info, t("Updates und Info", "Updates and info"), "Version ${BuildConfig.VERSION_NAME}") { AboutBlock(s) { page = "licenses" } }),
+    )
+    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).verticalScroll(key(page) { rememberScrollState() }).padding(horizontal = 14.dp).padding(bottom = bottom + 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 720.dp)) {
+            if (page == "licenses") { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(48.dp).clip(CircleShape).clickable { page = "" }, Alignment.Center) { Icon(Ic.Back, t("Zurück", "Back"), tint = c.onSurface) }; Text(t("Lizenzen", "Licenses"), color = c.onSurface, fontSize = 24.sp, fontWeight = FontWeight.SemiBold) }; Licenses(); return@Column }
+            Text(t("Einstellungen", "Settings"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 12.dp))
+            for ((name, blocks) in groups) {
+                Text(name, color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 8.dp))
+                Column(Modifier.clip(RoundedCornerShape(22.dp)).background(c.surface)) { blocks.forEachIndexed { i, b ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), .7.dp, c.outlineVariant)
+                    val on = open == b.id
+                    Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (on) t("Zuklappen", "Collapse") else t("Aufklappen", "Expand")) { open = if (on) "" else b.id }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(c.primaryContainer), Alignment.Center) { Icon(b.icon, null, tint = c.primary, modifier = Modifier.size(22.dp)) }
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) { Text(b.title, color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium); Text(b.sub, color = c.onSurfaceVariant, fontSize = 13.sp) }
+                        Icon(Ic.Chevron, null, tint = c.onSurfaceVariant, modifier = Modifier.rotate(if (on) 90f else 0f))
+                    }
+                    AnimatedVisibility(on) { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(12.dp)) { b.content() } }
+                } }
+            }
+        }
+    }
+}
+
+fun cardName(k: String) = when (k) { "advice" -> t("Kleidung und Fenster", "Clothing and windows"); "slots" -> t("Bestes Zeitfenster", "Best time"); "compare" -> t("Vergleich", "Comparison"); "mountain" -> t("Berg und Schnee", "Mountains and snow"); "aurora" -> t("Polarlicht", "Aurora"); "models" -> t("Modellvergleich", "Model comparison"); else -> t("Luft und Pollen", "Air and pollen") }
+fun styleName(k: String) = when (k) { "cards" -> t("Ruhige Karten", "Calm cards"); "map" -> t("Live-Karte", "Live map"); else -> "Sonder" }
+
+@Composable
+fun Pick(title: String?, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) = Column {
+    val c = MaterialTheme.colorScheme
+    if (title != null) Text(title, color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { for ((k, name) in options) { val on = k == value
+        Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else c.surfaceVariant).selectable(on, role = Role.RadioButton) { onPick(k) }.padding(horizontal = 15.dp, vertical = 11.dp), Alignment.Center) { Text(name, color = if (on) c.onPrimary else c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium) } } }
+}
+@Composable
+fun Switch(title: String, sub: String? = null, value: Boolean, onChange: (Boolean) -> Unit) { val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(value, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, color = c.onSurface, fontSize = 15.sp); if (sub != null) Text(sub, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp) }; GimboSwitch(value) } }
+@Composable
+fun Hint(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
+@Composable
+private fun Link(text: String, icon: ImageVector? = null, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { if (icon != null) Icon(icon, null, tint = Accent, modifier = Modifier.padding(end = 12.dp).size(20.dp)); Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f)); Icon(Ic.Chevron, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+@Composable
+private fun LookBlock(s: Settings) {
+    val ctx = LocalContext.current; var bad by remember { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) thread { bad = !savePhoto(ctx, uri); if (!bad) { set { it.copy(photo = false) }; set { it.copy(photo = true) } } } }
+    Pick(t("Startseite", "Home page"), Settings.STYLES.map { it to styleName(it) }, s.style) { v -> set { it.copy(style = v) } }
+    Hint(when (s.style) { "cards" -> t("Alle Werte in ruhigen Karten, am meisten auf einen Blick.", "All values in calm cards, the most at a glance."); "map" -> t("Oben läuft das Radar, darunter das Wetter.", "Radar on top, the weather below."); else -> t("Tagesbogen und dünne Schrift über einer Landschaft, die Uhrzeit und Wetter folgt.", "Day arc and thin type over a landscape that follows time and weather.") })
+    Pick(t("Design", "Theme"), listOf("system" to t("Wie das System", "System"), "light" to t("Hell", "Light"), "dark" to t("Dunkel", "Dark")), s.theme) { v -> set { it.copy(theme = v) } }
+    Switch(t("Bewegte Bilder", "Moving pictures"), t("Regen, Schnee, Blitz, Windstriche und Radar in der Live-Karte", "Rain, snow, lightning, wind streaks and radar in the live map"), s.motion) { v -> set { it.copy(motion = v) } }
+    val c = MaterialTheme.colorScheme
+    Column { Text(t("Karten auf der Startseite", "Cards on the home page"), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) { for (k in Settings.CARDS) { val on = k !in s.hide
+            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else c.surfaceVariant).toggleable(on, role = Role.Checkbox) { v -> set { it.copy(hide = if (v) it.hide - k else it.hide + k) } }.padding(horizontal = 15.dp, vertical = 11.dp), Alignment.Center) { Text(cardName(k), color = if (on) c.onPrimary else c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium) } } } }
+    if (s.style == "sonder") {
+        Switch(t("Eigenes Foto als Hintergrund", "Own photo as background"), if (bad) t("Das Bild ließ sich nicht lesen", "Couldn't read the picture") else t("Bleibt auf dem Gerät", "Stays on the device"), s.photo) { v -> if (v && !Store.photoFile.exists()) pick.launch(arrayOf("image/*")) else set { it.copy(photo = v) } }
+        if (s.photo) Link(t("Anderes Foto wählen", "Choose another photo"), Ic.Image) { pick.launch(arrayOf("image/*")) }
+    }
+}
+private fun savePhoto(c: Context, uri: Uri): Boolean = runCatching {
+    val b = if (Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, uri)) { d, i, _ -> val k = 2200f / maxOf(i.size.width, i.size.height); if (k < 1) d.setTargetSize((i.size.width * k).roundToInt().coerceAtLeast(1), (i.size.height * k).roundToInt().coerceAtLeast(1)); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }
+        else { val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; c.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, o) }; o.inJustDecodeBounds = false; o.inSampleSize = maxOf(1, maxOf(o.outWidth, o.outHeight) / 2200); c.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, o) }!! }
+    val tmp = java.io.File(c.filesDir, "photo.tmp"); tmp.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }; tmp.renameTo(Store.photoFile)
+}.getOrDefault(false)
+
+@Composable
+private fun UnitBlock(s: Settings) {
+    Pick(t("Temperatur", "Temperature"), listOf("c" to "°C", "f" to "°F"), s.temp) { v -> set { it.copy(temp = v) } }
+    Pick("Wind", listOf("kmh" to "km/h", "ms" to "m/s", "kn" to t("Knoten", "Knots"), "mph" to "mph", "bft" to "Beaufort"), s.wind) { v -> set { it.copy(wind = v) } }
+    Pick(t("Niederschlag", "Precipitation"), listOf("mm" to "mm", "in" to t("Zoll", "Inch")), s.rain) { v -> set { it.copy(rain = v) } }
+    Pick(t("Luftdruck", "Pressure"), listOf("hpa" to "hPa", "inhg" to "inHg", "mmhg" to "mmHg"), s.pressure) { v -> set { it.copy(pressure = v) } }
+}
+@Composable
+private fun ModelBlock(s: Settings) {
+    Pick(null, Settings.MODELS.map { it to modelName(it) }, s.model) { v -> set { it.copy(model = v) } }
+    Hint(t("Automatisch nimmt für jeden Ort das passende Modell. GeoSphere deckt nur den Alpenraum fein ab. Einzelne Modelle liefern manchmal weniger Tage. Auf der Startseite zeigt „Modelle vergleichen“ alle nebeneinander.", "Automatic picks the best model for each place. GeoSphere only covers the Alps in detail. Single models sometimes provide fewer days. “Compare models” on the home page shows them side by side."))
+}
+@Composable
+private fun MapBlock(s: Settings) {
+    var size by remember { mutableStateOf(-1L) }; LaunchedEffect(Tiles.version / 20) { size = withContext(Dispatchers.IO) { runCatching { Tiles.size() }.getOrDefault(0) } }
+    Pick(t("Bildqualität", "Image quality"), listOf("low" to t("Sparsam", "Low"), "high" to t("Hoch", "High"), "max" to t("Höchste", "Highest")), s.quality) { v -> set { it.copy(quality = v) } }
+    Switch(t("Mobil sparsamer laden", "Save mobile data"), t("Volle Schärfe nur im WLAN", "Full sharpness on Wi-Fi only"), s.hdWifi) { v -> set { it.copy(hdWifi = v) } }
+    Pick(t("Tempo beim Abspielen", "Playback speed"), listOf("slow" to t("Langsam", "Slow"), "normal" to "Normal", "fast" to t("Schnell", "Fast")), s.mapSpeed) { v -> set { it.copy(mapSpeed = v) } }
+    if (size > 0) Link(t("Kartenspeicher leeren (${size / 1048576} MB)", "Clear map cache (${size / 1048576} MB)"), Ic.Trash) { thread { Tiles.clear(); size = 0 } }
+}
+private fun notesText(s: Settings) = listOfNotNull(if (s.notifyWarn) t("Unwetter", "Severe weather") else null, if (s.notifyRain) t("Regen", "Rain") else null, if (s.notifyMorning) t("Morgens", "Morning") else null, if (s.notifyStorm) t("Stürme", "Storms") else null, if (s.notifyFlash) t("Blitze", "Lightning") else null, if (s.notifyAurora) t("Polarlicht", "Aurora") else null, if (s.notifyGolden) t("Goldene Stunde", "Golden hour") else null).joinToString(", ").ifEmpty { t("Alles aus", "All off") }
+@Composable
+private fun NotesBlock(s: Settings) {
+    val ctx = LocalContext.current; var tick by remember { mutableIntStateOf(0) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; if (!it) ctx.startActivity(Intent(System.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(System.EXTRA_APP_PACKAGE, ctx.packageName)) }
+    fun save(f: (Settings) -> Settings) { set(f); Jobs.schedule(ctx) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val ok = remember(tick) { Notes.allowed(ctx) }
+    if (!ok) { Hint(t("Android lässt Benachrichtigungen dieser App noch nicht zu.", "Android doesn't allow notifications from this app yet.")); GimboButton(t("Benachrichtigungen erlauben", "Allow notifications"), Modifier.fillMaxWidth()) { if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else ctx.startActivity(Intent(System.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(System.EXTRA_APP_PACKAGE, ctx.packageName)) } }
+    Switch(t("Amtliche Unwetterwarnungen", "Official severe weather warnings"), t("Für alle Orte in Österreich, Deutschland, der Schweiz und den USA", "For all places in Austria, Germany, Switzerland and the USA"), s.notifyWarn) { v -> save { it.copy(notifyWarn = v) } }
+    if (s.notifyWarn) Pick(t("Ab Stufe", "From level"), listOf("1" to t("Gelb", "Yellow"), "2" to t("Orange", "Orange"), "3" to t("Rot", "Red")), "${s.warnLevel}") { v -> save { it.copy(warnLevel = v.toInt()) } }
+    Switch(t("Regen in der nächsten Stunde", "Rain within the hour"), t("Für den gewählten Ort, prüft alle 15 Minuten", "For the selected place, checks every 15 minutes"), s.notifyRain) { v -> save { it.copy(notifyRain = v) } }
+    Switch(t("Wetter am Morgen", "Morning weather"), null, s.notifyMorning) { v -> save { it.copy(notifyMorning = v) } }
+    if (s.notifyMorning) Pick(t("Ab", "From"), (5..10).map { "$it" to t("$it Uhr", "$it:00") }, "${s.morningHour}") { v -> save { it.copy(morningHour = v.toInt()) } }
+    Switch(t("Wirbelsturm in der Nähe", "Cyclone nearby"), t("Weniger als 1000 km von einem deiner Orte", "Within 1000 km of one of your places"), s.notifyStorm) { v -> save { it.copy(notifyStorm = v) } }
+    Switch(t("Blitze in der Nähe", "Lightning nearby"), t("Näher als 40 km, vom Blitzsensor des Wettersatelliten; Europa, Afrika, Nahost", "Closer than 40 km, from the weather satellite's lightning sensor; Europe, Africa, Middle East"), s.notifyFlash) { v -> save { it.copy(notifyFlash = v) } }
+    Switch(t("Polarlicht möglich", "Aurora possible"), t("Wenn es am gewählten Ort dunkel genug und der Himmel nicht zu bewölkt ist", "When it's dark enough at the selected place and not too cloudy"), s.notifyAurora) { v -> save { it.copy(notifyAurora = v) } }
+    Switch(t("Goldene Stunde", "Golden hour"), t("Kurz vor dem Abendlicht, wenn der Himmel mitspielt", "Shortly before the evening light when the sky plays along"), s.notifyGolden) { v -> save { it.copy(notifyGolden = v) } }
+    Hint(t("Android sammelt Hintergrundarbeit, Hinweise können sich verspäten. Verlass dich bei Gefahr nicht allein auf die App.", "Android batches background work, so notices can be late. Don't rely on the app alone when in danger."))
+}
+@Composable
+private fun WidgetBlock(s: Settings) {
+    val ctx = LocalContext.current; val m = AppWidgetManager.getInstance(ctx); var tick by remember { mutableIntStateOf(0) }; androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val placed = remember(tick) { Widgets.placed(ctx) }
+    for ((id, k) in placed) Link(k.title + (Store.places.value.firstOrNull { it.id == Widgets.read(ctx, id).place }?.let { ", " + it.name } ?: ""), Ic.Edit) { ctx.startActivity(Intent(ctx, WidgetActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)) }
+    if (m.isRequestPinAppWidgetSupported) { Hint(t("Antippen legt ein Widget auf den Startbildschirm.", "Tap to put a widget on your home screen."))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (k in WidgetKind.entries) Column(Modifier.width(148.dp).clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = t("Hinzufügen", "Add")) { m.requestPinAppWidget(ComponentName(ctx, k.cls), null, null) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            WidgetPicture(k, WidgetLook(), 0, Modifier.fillMaxWidth().height(96.dp)); Text(k.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp)) } } }
+    else Hint(t("Lange auf den Startbildschirm drücken, dann Widgets wählen.", "Long-press your home screen, then choose Widgets."))
+    Pick(t("Aktualisieren alle", "Update every"), listOf("15" to "15 min", "30" to "30 min", "60" to t("1 Std.", "1 h"), "180" to t("3 Std.", "3 h")), "${s.every}") { v -> set { it.copy(every = v.toInt()) } }
+}
+
+/** Vorschau eines Widgets auf einem Hintergrund: 0 bunt, 1 hell, 2 dunkel. */
+@Composable
+fun WidgetPicture(k: WidgetKind, l: WidgetLook, ground: Int, modifier: Modifier) {
+    val ctx = LocalContext.current; val s = Store.settings.value; val r = Widgets.place(l)?.let { Store.reports[it.id] }
+    val b by produceState<Bitmap?>(null, k, l, s, r) { value = withContext(Dispatchers.IO) { runCatching { Widgets.preview(ctx, k, l) }.getOrNull() } }
+    Box(modifier.clip(RoundedCornerShape(18.dp)).background(when (ground) { 1 -> Brush.linearGradient(listOf(Color(0xFFF3F1EC), Color(0xFFDDE5EA))); 2 -> Brush.linearGradient(listOf(Color(0xFF11151C), Color(0xFF05070A))); else -> Brush.linearGradient(listOf(Color(0xFF2B6C86), Color(0xFF8A6B86), Color(0xFFD98F6C))) }).padding(8.dp), Alignment.Center) { b?.let { Image(it.asImageBitmap(), k.title, Modifier.fillMaxSize()) } }
+}
+
+@Composable
+private fun BackupBlock(s: Settings) {
+    val ctx = LocalContext.current; var note by remember { mutableStateOf("") }; var ask by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) note = if (runCatching { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(Store.backup().toByteArray()) } }.isSuccess) t("Gesichert", "Saved") else t("Sichern fehlgeschlagen", "Saving failed") }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { val x = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readNBytesCompat(1_000_000) }.toString(Charsets.UTF_8) }.getOrNull(); if (x != null && runCatching { require(org.json.JSONObject(x).optString("app") == "Gimbo Weather") }.isSuccess) ask = x else note = t("Das ist keine Sicherung von Gimbo Weather", "This isn't a Gimbo Weather backup") } }
+    val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }; set { it.copy(backupUri = u.toString()) }; Jobs.schedule(ctx); thread { note = if (Store.backupToFolder()) t("In den Ordner gesichert", "Saved to the folder") else t("Der Ordner lässt sich nicht beschreiben", "Can't write to that folder") } } }
+    Link(t("Jetzt sichern", "Back up now"), Ic.Upload) { save.launch("Gimbo-Weather-${java.time.LocalDate.now()}.json") }
+    Link(t("Sicherung laden", "Restore backup"), Ic.Download) { load.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
+    Switch(t("Täglich in einen Ordner sichern", "Daily backup to a folder"), if (s.backupUri.isEmpty()) t("Du wählst den Ordner", "You choose the folder") else Uri.decode(s.backupUri).substringAfterLast(':').ifEmpty { "/" }, s.backupUri.isNotEmpty()) { v -> if (v) tree.launch(null) else set { it.copy(backupUri = "") } }
+    if (note.isNotEmpty()) Hint(note)
+    ask?.let { x -> GimboDialog({ ask = null }, t("Sicherung laden?", "Restore backup?"), { DialogButton(t("Abbrechen", "Cancel")) { ask = null }; DialogButton(t("Laden", "Restore")) { note = if (runCatching { Store.restore(x) }.isSuccess) t("Geladen", "Restored") else t("Die Sicherung ist beschädigt", "The backup is damaged"); ask = null } }) { Text(t("Deine jetzigen Orte und Einstellungen werden ersetzt.", "Your current places and settings will be replaced."), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) } }
+}
+private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(16384); while (true) { val n = read(b); if (n < 0) break; o.write(b, 0, n); require(o.size() <= max) }; return o.toByteArray() }
+
+@Composable
+private fun PrivacyBlock() {
+    val c = MaterialTheme.colorScheme; val ctx = LocalContext.current
+    Hint(t("Kein Konto, keine Werbung, keine Statistik. Zum Laden gehen die Koordinaten deiner Orte, auf rund 1 km gerundet, an diese Dienste; wie bei jedem Abruf sehen sie auch deine IP-Adresse:", "No account, no ads, no analytics. To load data, your places' coordinates, rounded to about 1 km, go to these services; as with any request they also see your IP address:"))
+    for ((n, w) in listOf("Open-Meteo" to t("Prognose, Luftqualität, Rückblick, Ortssuche, Modellwerte der Karte", "Forecast, air quality, history, place search, map model values"), "GeoSphere Austria" to t("Regen in Viertelstunden und Warnungen im Alpenraum", "Quarter-hour rain and warnings in the Alps"), "Bright Sky (DWD)" to t("Warnungen für Deutschland", "Warnings for Germany"), "National Weather Service" to t("Warnungen für die USA", "Warnings for the USA"), "MeteoAlarm" to t("Warnungen für die Schweiz, ohne Ort", "Warnings for Switzerland, without your place"),
+        "RainViewer, DWD" to t("Radarbilder des gezeigten Ausschnitts", "Radar images of the visible area"), "EUMETSAT, NASA" to t("Satellitenbilder des gezeigten Ausschnitts, Blitze rund um deine Orte", "Satellite images of the visible area, lightning around your places"), "NOAA" to t("Polarlicht-Vorhersage, ohne Ort", "Aurora forecast, without your place"), "GDACS" to t("Wirbelstürme", "Cyclones"), "GitHub" to t("Updates der App", "App updates")))
+        Column { Text(n, color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium); Text(w, color = c.onSurfaceVariant, fontSize = 13.sp) }
+    Hint(t("Den Standort fragt die App nur ungefähr ab und nur, solange sie offen ist. Grenzen, Ortsnamen und das Sturmarchiv sind eingebaut.", "The app only asks for your approximate location, and only while it is open. Borders, place names and the storm archive are built in."))
+    Link(t("Berechtigungen in Android", "Android permissions")) { ctx.startActivity(Intent(System.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }
+}
+
+@Composable
+private fun AboutBlock(s: Settings, licenses: () -> Unit) {
+    val ctx = LocalContext.current; val uri = LocalUriHandler.current; val c = MaterialTheme.colorScheme; val state = Updater.state; val info = Updater.infoOf(state); val busy = state == UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing
+    Text(when (state) { UpdateState.Idle -> if (s.updates == "off") t("Die Suche nach Updates ist aus.", "Checking for updates is off.") else t("Noch nicht nach Updates gesucht.", "Not checked for updates yet."); UpdateState.Checking -> t("Suche nach Updates …", "Checking for updates …"); UpdateState.UpToDate -> t("Du hast die neueste Version.", "You have the latest version."); is UpdateState.Available -> t("Version ${state.info.version} ist da.", "Version ${state.info.version} is available."); is UpdateState.Downloading -> t("Lädt … ${(state.progress * 100).toInt()} %", "Downloading … ${(state.progress * 100).toInt()} %"); is UpdateState.Installing -> t("Wird installiert …", "Installing …"); is UpdateState.Failed -> state.message }, color = if (state is UpdateState.Failed) c.error else c.onSurface, fontSize = 15.sp)
+    if (state is UpdateState.Downloading) LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth()) else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    val checked = remember(state) { Store.prefs.getLong("updateChecked", 0) }; if (checked > 0) Hint(t("Zuletzt geprüft: ", "Last checked: ") + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(checked)))
+    info?.notes?.forEach { Text("✓  $it", color = c.onSurface, fontSize = 13.sp, lineHeight = 18.sp) }
+    if (info != null && !busy) GimboButton(t("Installieren", "Install"), Modifier.fillMaxWidth()) { thread { Updater.install(ctx) } } else if (!busy) GimboButton(t("Jetzt prüfen", "Check now"), Modifier.fillMaxWidth(), primary = false) { thread { Updater.check(ctx) } }
+    Pick(t("Neue Versionen", "New versions"), listOf("auto" to t("Automatisch", "Automatic"), "notify" to t("Nur Hinweis", "Notify only"), "off" to t("Aus", "Off")), s.updates) { v -> set { it.copy(updates = v) }; Jobs.schedule(ctx) }
+    if (s.updates == "auto" && Build.VERSION.SDK_INT < 31) Hint(t("Vor Android 12 fragt das System bei jeder Installation nach.", "Before Android 12 the system asks for every installation."))
+    WhatsNew()
+    Link("GitHub", Ic.Code) { runCatching { uri.openUri("https://github.com/Hiarni/Gimbo-Weather") } }
+    Link(t("Lizenzen", "Licenses"), Ic.Info, licenses)
+    Hint(t("Updates sind mit dem Gimbo-Schlüssel signiert; ohne gültige Signatur installiert die App nichts.", "Updates are signed with the Gimbo key; without a valid signature the app installs nothing."))
+}
+
+@Composable
+private fun WhatsNew() {
+    val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; var on by rememberSaveable { mutableStateOf(false) }; val log by produceState(emptyList<ChangelogEntry>()) { value = withContext(Dispatchers.IO) { Changelog.load(ctx) } }; if (log.isEmpty()) return
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { on = !on }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Ic.History, null, tint = Accent, modifier = Modifier.padding(end = 12.dp).size(20.dp)); Text(t("Was ist neu", "What's new"), color = c.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f)); Icon(Ic.Chevron, null, tint = c.onSurfaceVariant, modifier = Modifier.rotate(if (on) 90f else 0f)) }
+    if (on) for (e in log) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(e.version, color = c.onSurface, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); for (p in e.points) Text("✓  $p", color = c.onSurface, fontSize = 13.sp, lineHeight = 18.sp); for (p in e.fixes) Text("•  $p", color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp) }
+}
+
+/** Lizenztexte sind auf 80 Zeichen umbrochen: Absätze zu einer Zeile zusammenziehen (Folgezeilen sind oft weniger eingerückt), Überschriften und Aufzählungen behalten ihre Zeile. */
+internal fun reflowLicense(text: String): String {
+    val marker = Regex("""^(\d+\.|\(?[a-z0-9]{1,3}\)|[-*=]).*""")
+    val out = mutableListOf<StringBuilder>()
+    var previous = ""
+    for (raw in text.replace("\r\n", "\n").trimEnd().lines()) {
+        val content = raw.trim()
+        if (content.isEmpty()) out += StringBuilder()
+        else if (out.isNotEmpty() && out.last().isNotEmpty() && previous.length >= 45 && !marker.matches(content)) out.last().append(' ').append(content)
+        else out += StringBuilder(content)
+        previous = raw.trimEnd()
+    }
+    return out.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+}
+
+@Composable
+private fun Licenses() {
+    val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; var open by remember { mutableStateOf("") }
+    Hint(t("Gimbo Weather ist freie Software unter der GNU General Public License 3.0. Ohne Gewähr.", "Gimbo Weather is free software under the GNU General Public License 3.0. No warranty."))
+    Text(t("Daten", "Data"), color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+    for (x in listOf("Weather data by Open-Meteo.com (CC BY 4.0)", "GeoSphere Austria (CC BY 4.0)", "Deutscher Wetterdienst, Bright Sky", "Radar: RainViewer.com", "Contains modified EUMETSAT Meteosat data", "NASA EOSDIS GIBS, NOAA GOES, JMA Himawari", "GDACS (European Union, United Nations)", "NOAA NCEI IBTrACS, NOAA SWPC", "MeteoAlarm (EUMETNET)", "Made with Natural Earth")) Text(x, color = c.onSurface, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp))
+    Text(t("Bibliotheken und Schriften", "Libraries and fonts"), color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+    for (x in listOf("AndroidX, Jetpack Compose · Apache-2.0 · The Android Open Source Project", "Kotlin, kotlinx.coroutines · Apache-2.0 · JetBrains s.r.o.", "Jost* · OFL-1.1 · The Jost Project Authors", "Allura · OFL-1.1 · The Allura Project Authors")) Text(x, color = c.onSurface, fontSize = 14.sp, modifier = Modifier.padding(vertical = 2.dp))
+    for ((f, n) in listOf("GPL-3.0.txt" to "GNU General Public License 3.0", "Apache-2.0.txt" to "Apache License 2.0", "OFL-1.1.txt" to "SIL Open Font License 1.1")) {
+        Link(n) { open = if (open == f) "" else f }
+        if (open == f) { val text = remember(f) { runCatching { reflowLicense(ctx.assets.open("licenses/$f").bufferedReader().use { it.readText() }) }.getOrDefault("") }; SelectionContainer { Text(text, color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 17.sp) } }
+    }
+}
+
+/** Aussehen eines Widgets einstellen, mit Vorschau; beim Ablegen und später über langes Drücken oder die Einstellungen. */
+class WidgetActivity : ComponentActivity() {
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b); enableEdgeToEdge(); Store.init(this); Draw.init(this)
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID); setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        val cls = AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className; val kind = WidgetKind.entries.firstOrNull { it.cls.name == cls }; if (kind == null) { finish(); return }
+        setContent { WeatherTheme { WidgetPage(kind, id, { finish() }) { l -> Widgets.save(this, id, l); thread { runCatching { Widgets.update(applicationContext, id, kind) }; Widgets.place(l)?.let { Store.load(it); runCatching { Widgets.update(applicationContext, id, kind) } } }; Jobs.schedule(this); setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish() } } }
+    }
+}
+
+@Composable
+private fun WidgetPage(k: WidgetKind, id: Int, close: () -> Unit, save: (WidgetLook) -> Unit) {
+    val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; var l by remember { mutableStateOf(Widgets.read(ctx, id)) }; var ground by rememberSaveable { mutableIntStateOf(0) }
+    val others = remember { Widgets.placed(ctx).filter { it.first != id } }
+    Column(Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeBars).padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 720.dp).weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = close), Alignment.Center) { Icon(Ic.Close, t("Schließen", "Close"), tint = c.onSurface) }; Text(k.title, color = c.onSurface, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+            WidgetPicture(k, l, ground, Modifier.fillMaxWidth().height(if (isLow()) 130.dp else 220.dp))
+            Pick(null, listOf("0" to t("Bunt", "Colorful"), "1" to t("Hell", "Light"), "2" to t("Dunkel", "Dark")), "$ground") { ground = it.toInt() }
+            Column(Modifier.clip(RoundedCornerShape(22.dp)).background(c.surface).padding(16.dp), Arrangement.spacedBy(14.dp)) {
+                Pick(t("Ort", "Place"), listOf("" to t("Wie in der App", "Same as the app")) + Store.places.value.map { it.id to it.name }, l.place) { l = l.copy(place = it) }
+                if (k != WidgetKind.RADAR) {
+                    Pick(t("Schrift", "Text"), listOf("white" to t("Weiß", "White"), "moss" to t("Moos", "Moss"), "dark" to t("Dunkel", "Dark")), l.ink) { l = l.copy(ink = it) }
+                    Pick(t("Hintergrund", "Background"), listOf("none" to t("Ohne", "None"), "dark" to t("Dunkel", "Dark"), "light" to t("Hell", "Light"), "sky" to t("Landschaft", "Landscape")), l.ground) { l = l.copy(ground = it) }
+                    if (l.ground == "dark" || l.ground == "light") Range(t("Deckkraft", "Opacity"), l.opacity, 10, 100) { l = l.copy(opacity = it) }
+                    Range(t("Größe des Inhalts", "Content size"), l.scale, 60, 100) { l = l.copy(scale = it) }
+                    if (l.ink != "dark") Switch(t("Schatten unter der Schrift", "Shadow under the text"), null, l.shadow) { l = l.copy(shadow = it) }
+                    if (k != WidgetKind.MONTH) Switch(t("Farbige Akzente", "Colored accents"), null, l.color) { l = l.copy(color = it) }
+                }
+                if (others.isNotEmpty()) Pick(t("Von anderem Widget übernehmen", "Copy from another widget"), others.take(8).map { (i, x) -> "$i" to x.title }, "") { l = Widgets.read(ctx, it.toInt()).copy(place = l.place) }
+                Link(t("Zurücksetzen", "Reset"), Ic.Refresh) { l = WidgetLook(place = l.place) }
+            }
+        }
+        GimboButton(t("Fertig", "Done"), Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(vertical = 12.dp)) { save(l) }
+    }
+}
+@Composable
+private fun Range(title: String, value: Int, lo: Int, hi: Int, onChange: (Int) -> Unit) = Column { TitleValue(Modifier.fillMaxWidth(), { Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) }) { Text("$value %", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+    Slider(value.toFloat(), { onChange((it / 5).roundToInt() * 5) }, valueRange = lo.toFloat()..hi.toFloat(), modifier = Modifier.semantics { contentDescription = title; stateDescription = "$value %" }) }

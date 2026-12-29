@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_clock">Uhr mit Wetter</string>
+    <string name="widget_arc">Tagesbogen</string>
+    <string name="widget_five">Fünf Tage</string>
+    <string name="widget_list">Tagesliste</string>
+    <string name="widget_curve">24 Stunden</string>
+    <string name="widget_radar">Radarbild</string>
+    <string name="widget_wind">Windrose</string>
+    <string name="widget_line">Regen und Warnungen</string>
+    <string name="widget_month">Monat</string>
+</resources>

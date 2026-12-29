@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Gimbo Weather</string>
+    <string name="widget_clock">Clock with weather</string>
+    <string name="widget_arc">Day arc</string>
+    <string name="widget_five">Five days</string>
+    <string name="widget_list">Day list</string>
+    <string name="widget_curve">24 hours</string>
+    <string name="widget_radar">Radar</string>
+    <string name="widget_wind">Wind rose</string>
+    <string name="widget_line">Rain and warnings</string>
+    <string name="widget_month">Month</string>
+</resources>
