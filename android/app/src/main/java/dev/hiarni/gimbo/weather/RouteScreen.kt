@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Start, Ziel und die geladene Strecke, solange die App lebt. */
-object RouteMemory { var from by mutableStateOf<Place?>(null); var to by mutableStateOf<Place?>(null); var route by mutableStateOf<Route?>(null); var weather by mutableStateOf<List<List<RoadHour>>?>(null); var key = ""; var at = 0L }
+object RouteMemory { /** Start von Hand gewählt; sonst folgt er dem Ort der Startseite. */ var own = false; var from by mutableStateOf<Place?>(null); var to by mutableStateOf<Place?>(null); var route by mutableStateOf<Route?>(null); var weather by mutableStateOf<List<List<RoadHour>>?>(null); var key = ""; var at = 0L }
 
 /** Farbige Abschnitte: jede Stelle färbt die Strecke bis zur Mitte zu ihren Nachbarn. */
 fun Trip.colored(): List<Pair<Int, DoubleArray>> = stops.indices.map { i -> val a = if (i == 0) 0.0 else (stops[i - 1].part + stops[i].part) / 2; val b = if (i == stops.size - 1) 1.0 else (stops[i].part + stops[i + 1].part) / 2
@@ -49,9 +49,11 @@ fun RouteScreen(close: () -> Unit) {
     val c = MaterialTheme.colorScheme; val look = look(); val u = look.units; val now = clockNow(); val m = RouteMemory; val uri = LocalUriHandler.current
     var pick by rememberSaveable { mutableStateOf("") }; var start by rememberSaveable { mutableLongStateOf(0L) }; var bad by remember { mutableStateOf<String?>(null) }; var again by remember { mutableIntStateOf(0) }
     BackHandler { if (pick.isNotEmpty()) pick = "" else close() }
-    if (m.from == null) m.from = Store.places.value.getOrNull(Store.current.value)
+    // „Mein Standort“ wandert mit
+    fun live(p: Place?) = if (p?.gps == true) Store.places.value.firstOrNull { it.gps } ?: p else p
+    (if (m.own) live(m.from) else Store.places.value.getOrNull(Store.current.value) ?: m.from).let { if (it != m.from) m.from = it }; live(m.to).let { if (it != m.to) m.to = it }
     val from = m.from; val to = m.to; val key = if (from == null || to == null) "" else "${from.lat},${from.lon};${to.lat},${to.lon}"
-    LaunchedEffect(key, again) { if (key.isEmpty() || (key == m.key && m.weather != null && nowSec() - m.at < 1800)) return@LaunchedEffect
+    LaunchedEffect(key, again, now / 900) { if (key.isEmpty() || (key == m.key && m.weather != null && nowSec() - m.at < 1800)) return@LaunchedEffect
         if (key != m.key) { m.route = null; m.weather = null; m.key = key }; bad = null
         val r = m.route ?: withContext(Dispatchers.IO) { runCatching { Route.load(from!!, to!!) } }.let { x -> x.getOrNull() ?: run { bad = if ((x.exceptionOrNull() as? Net.Http)?.code == 400) t("Dorthin führt keine Straße.", "There is no road to that place.") else t("Die Strecke ließ sich nicht laden.", "Couldn't load the route."); return@LaunchedEffect } }
         // Über das Meer endet der Weg am Ufer: dann nicht so tun, als käme man hin
@@ -62,10 +64,11 @@ fun RouteScreen(close: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.background).clickable(remember { MutableInteractionSource() }, null) { }.windowInsetsPadding(WindowInsets.safeBars.union(WindowInsets.ime)).padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.widthIn(max = 1000.dp).fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(48.dp).clip(CircleShape).clickable { if (pick.isNotEmpty()) pick = "" else close() }, Alignment.Center) { Icon(Ic.Back, t("Zurück", "Back"), tint = c.onSurface) }
             Text(when (pick) { "from" -> t("Start wählen", "Choose start"); "to" -> t("Ziel wählen", "Choose destination"); else -> t("Routenwetter", "Route weather") }, color = c.onSurface, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp)) }
-        if (pick.isNotEmpty()) { Column(Modifier.widthIn(max = 720.dp).weight(1f)) { Finder(false, { p -> if (pick == "from") m.from = p else m.to = p; pick = "" }) { } }; return@Column }
+        if (pick.isNotEmpty()) { Column(Modifier.widthIn(max = 720.dp).weight(1f)) { Finder(false, { p -> if (pick == "from") { m.from = p; m.own = true } else m.to = p; pick = "" }) { } }; return@Column }
 
         val r = m.route; val w = m.weather; val trip = if (r == null || w == null) null else { val end = w.minOf { it.last().time }; Trip(r, w, (if (start < now) now else start).coerceAtMost((end - r.seconds.toLong()).coerceAtLeast(now))) }
-        fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
+        fun at(s: Trip.Stop) = stamp(s.time, now, s.hour.off)
+        fun leave(t: Trip) = at(t.stops.first())
         fun name(s: Trip.Stop) = if (s.part == 0.0) from!!.name else if (s.part == 1.0) to!!.name else r!!.at(s.part).let { (a, b) -> Atlas.near(a, b)?.name }.orEmpty()
         /** Nur größere Städte haben einen Namen; dazwischen zählt die gefahrene Strecke. */
         fun place(s: Trip.Stop) = r!!.at(s.part).let { (a, b) -> if (s.part == 0.0 || s.part == 1.0 || (Atlas.near(a, b)?.let { Storms.km(a, b, it.lat, it.lon) } ?: 99.0) < 15) name(s) else t("Nach ${u.distance(s.part * r.meters)}", "After ${u.distance(s.part * r.meters)}") }
@@ -73,23 +76,24 @@ fun RouteScreen(close: () -> Unit) {
             Column(Modifier.weight(1f)) { for ((k, p, tone) in listOf(Triple("from", from, c.onSurface), Triple("to", to, Color(0xFFFF7D5E)))) { if (k == "to") HorizontalDivider(Modifier.padding(start = 44.dp), .7.dp, c.outlineVariant)
                 Row(Modifier.fillMaxWidth().clickable { pick = k }.heightIn(min = 54.dp).padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(10.dp).clip(CircleShape).background(tone))
                     Column(Modifier.padding(start = 16.dp)) { Text(if (k == "from") t("Start", "Start") else t("Ziel", "Destination"), color = c.onSurfaceVariant, fontSize = 12.sp); Text(p?.name ?: t("Ort wählen", "Choose a place"), color = if (p == null) c.primary else c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } }
-            if (to != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable { val x = m.from; m.from = m.to; m.to = x }, Alignment.Center) { Icon(Icons.Rounded.SwapVert, t("Start und Ziel tauschen", "Swap start and destination"), tint = c.onSurfaceVariant) } } }
+            if (to != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable { val x = m.from; m.from = m.to; m.to = x; m.own = true }, Alignment.Center) { Icon(Icons.Rounded.SwapVert, t("Start und Ziel tauschen", "Swap start and destination"), tint = c.onSurfaceVariant) } } }
         val map = @Composable { h: androidx.compose.ui.unit.Dp -> if (r != null) { val state = remember(r) { MapState(r.line[0].first, r.line[0].second, 6.0) }
             BoxWithConstraints(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(22.dp))) { LaunchedEffect(r, maxWidth, maxHeight) { while (state.w == 0f) delay(16); delay(50); state.fit(r.line) }
                 val parts = remember(trip?.start, w) { trip?.colored() ?: listOf(0xFF8FA3AE.toInt() to DoubleArray(r.line.size * 2) { k -> if (k % 2 == 0) Mercator.x(r.line[k / 2].second) else Mercator.y(r.line[k / 2].first) }) }
                 WeatherMap(state, MapLook(emptyList(), null, route = parts), Modifier.fillMaxSize(), u, still = true, description = t("Karte der Strecke", "Map of the route")) } } }
-        val control = @Composable { if (trip != null) { val steps = ((minOf(48 * 3600L, w!!.minOf { it.last().time } - now - trip.route.seconds.toLong())) / 1800).toInt().coerceAtLeast(1); val base = now / 1800 * 1800; val i = ((trip.start - base) / 1800.0).roundToInt().coerceIn(0, steps); val label = if (trip.start - now < 900) t("Jetzt", "Now") else at(trip.start)
-            Column { TitleValue(Modifier.fillMaxWidth().padding(horizontal = 6.dp), { Text(t("Abfahrt", "Departure"), color = c.onSurface, fontSize = 15.sp) }) { Text(label + t(", an ${at(trip.start + trip.route.seconds.toLong())}", ", arrive ${at(trip.start + trip.route.seconds.toLong())}"), color = c.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        val control = @Composable { if (trip != null) { val steps = ((minOf(48 * 3600L, w!!.minOf { it.last().time } - now - trip.route.seconds.toLong())) / 1800).toInt().coerceAtLeast(1); val base = now / 1800 * 1800; val i = ((trip.start - base) / 1800.0).roundToInt().coerceIn(0, steps); val label = if (trip.start <= now) t("Jetzt", "Now") else leave(trip)
+            Column { TitleValue(Modifier.fillMaxWidth().padding(horizontal = 6.dp), { Text(t("Abfahrt", "Departure"), color = c.onSurface, fontSize = 15.sp) }) { Text(label + t(", an ${at(trip.stops.last())}", ", arrive ${at(trip.stops.last())}"), color = c.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                 Slider(i.toFloat(), { x -> start = if (x.roundToInt() == 0) 0 else base + x.roundToInt() * 1800L }, valueRange = 0f..steps.toFloat(), modifier = Modifier.semantics { contentDescription = t("Abfahrt", "Departure"); stateDescription = label }) } } }
-        val result = @Composable { if (trip != null) { val s = trip.first; val d = trip.worst; val best = remember(trip.start, w) { Trip.better(trip, now) }
+        val result = @Composable { if (trip != null) { val s = trip.first; val d = trip.worst; val best = remember(trip.start, w, now) { Trip.better(trip, now) }
             Column(Modifier.clip(RoundedCornerShape(22.dp)).background(c.surface).padding(vertical = 14.dp)) { Column(Modifier.padding(horizontal = 18.dp)) {
-                Text(if (d == Danger.NONE) t("Trockene Fahrt ohne Störung", "Dry trip, nothing in the way") else place(s).let { x -> if (x.startsWith(t("Nach ", "After "))) t("${d.title} ${x.replaceFirst('N', 'n')} gegen ${at(s.time)}", "${d.title} ${x.replaceFirst('A', 'a')} around ${at(s.time)}") else t("${d.title} bei $x gegen ${at(s.time)}", "${d.title} near $x around ${at(s.time)}") }, color = c.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (d == Danger.NONE) t("Trockene Fahrt ohne Störung", "Dry trip, nothing in the way") else place(s).let { x -> if (x.startsWith(t("Nach ", "After "))) t("${d.title} ${x.replaceFirst('N', 'n')} gegen ${at(s)}", "${d.title} ${x.replaceFirst('A', 'a')} around ${at(s)}") else t("${d.title} bei $x gegen ${at(s)}", "${d.title} near $x around ${at(s)}") }, color = c.onSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("${u.distance(trip.route.meters)}, ${(trip.route.seconds / 60).roundToInt().let { "${it / 60}:%02d h".format(java.util.Locale.ROOT, it % 60) }} " + t("ohne Verkehr", "without traffic"), color = c.onSurfaceVariant, fontSize = 13.sp)
-                if (best != null) Text(t("Besser: Abfahrt ${at(best.start)}, ", "Better: leave ${at(best.start)}, ") + if (best.worst == Danger.NONE) t("dann bleibt es trocken", "then it stays dry") else t("dann nur ${best.worst.title}", "then only ${best.worst.title.lowercase()}"), color = c.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { start = best.start }.padding(vertical = 12.dp)) }
+                if (trip.stops.any { it.hour.off != java.util.TimeZone.getDefault().getOffset(it.time * 1000) / 1000 }) Text(t("Alle Zeiten in der Ortszeit der jeweiligen Stelle", "All times in the local time of each stop"), color = c.onSurfaceVariant, fontSize = 13.sp)
+                if (best != null) Text(t("Besser: Abfahrt ${leave(best)}, ", "Better: leave ${leave(best)}, ") + if (best.worst == Danger.NONE) t("dann bleibt es trocken", "then it stays dry") else t("dann nur ${best.worst.title}", "then only ${best.worst.title.lowercase()}"), color = c.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { start = best.start }.padding(vertical = 12.dp)) }
                 Spacer(Modifier.height(6.dp))
-                val wide = trip.stops.any { at(it.time).contains(' ') && !at(it.time).endsWith("M") || at(it.time).count { c -> c == ' ' } > 1 } // mit Wochentag
+                val wide = trip.stops.any { ' ' in at(it) } // mit Wochentag; vor AM und PM steht ein geschütztes Leerzeichen
                 for (x in trip.stops) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { val g = x.hour.danger
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(Color(g.color))); Text(at(x.time), color = c.onSurface, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).widthIn(min = if (wide) 76.dp else if (Hours.full) 48.dp else 64.dp))
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(Color(g.color))); Text(at(x), color = c.onSurface, fontSize = 14.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp).widthIn(min = if (Hours.full) (if (wide) 76.dp else 48.dp) else if (wide) 98.dp else 64.dp))
                     Painted(kindName(x.hour.code, x.hour.day), Modifier.padding(horizontal = 8.dp).size(28.dp)) { k, z, _ -> Draw.icon(k, Kind.of(x.hour.code), x.hour.day, 0f, 0f, z, look) }
                     Column(Modifier.weight(1f)) { Text(place(x), color = c.onSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); if (g != Danger.NONE) Text(g.title + when (g) { Danger.RAIN, Danger.HEAVY, Danger.SNOW -> ", " + u.rain(x.hour.rain) + "/h"; Danger.WIND -> ", " + u.wind(x.hour.gust); else -> "" }, color = c.onSurfaceVariant, fontSize = 13.sp) }
                     Text(u.temp(x.hour.temp), color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) } } } }
