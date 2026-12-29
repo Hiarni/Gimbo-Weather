@@ -84,19 +84,32 @@ object Updater {
     private fun checkNow(ctx: Context) {
         val before = infoOf(state)
         state = UpdateState.Checking
-        val info = runCatching { latest() }
+        // Gleich nach dem Aufwachen fehlt oft noch das Netz: einmal kurz warten und neu fragen
+        val info = runCatching { latest() }.let { if (it.exceptionOrNull() is java.io.IOException) { Thread.sleep(2_000); runCatching { latest() } } else it }
+        val none = info.exceptionOrNull()?.message == "HTTP 404"
         // Fehlgeschlagen (etwa gleich nach dem Aufwachen, noch ohne Netz): in 10 Minuten wieder, nicht erst in 3 Stunden
         ctx.getSharedPreferences("weather", Context.MODE_PRIVATE).edit()
             .putLong("updateChecked", System.currentTimeMillis()).putBoolean("updateFailed", info.isFailure).apply()
         state = when {
-            info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(
-                // GitHub begrenzt Anfragen je IP (oft geteilt im Mobilfunk): das ist keine fehlende Verbindung
-                if (info.exceptionOrNull()?.message.let { it == "HTTP 403" || it == "HTTP 429" }) t("GitHub-Limit erreicht, später erneut versuchen", "GitHub limit reached, try again later")
-                else t("Keine Verbindung zu GitHub", "Can't reach GitHub"), null)
+            // Kein Release zu finden (etwa Sekunden nach dem Veröffentlichen): nichts Neues, in 10 Minuten wieder fragen
+            none -> before?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
+            info.isFailure -> before?.let { UpdateState.Available(it) } ?: UpdateState.Failed(trouble(info.exceptionOrNull()?.message), null)
             info.getOrNull()?.let { newer(BuildConfig.VERSION_NAME, it.version) } == true -> UpdateState.Available(info.getOrNull()!!)
             else -> UpdateState.UpToDate
         }
     }
+
+    /** Warum die Suche scheiterte. GitHub begrenzt Anfragen je IP (oft geteilt im Mobilfunk): das ist keine fehlende Verbindung. */
+    internal fun trouble(error: String?): String = when {
+        error == "HTTP 403" || error == "HTTP 429" -> t("GitHub-Limit erreicht, später erneut versuchen", "GitHub limit reached, try again later")
+        error?.startsWith("HTTP ") == true -> t("GitHub antwortet gerade nicht richtig ($error)", "GitHub isn't responding properly ($error)")
+        else -> t("Keine Verbindung zu GitHub", "Can't reach GitHub")
+    }
+
+    /** Darf die App Updates einspielen? Android verlangt dafür einmal eine eigene Erlaubnis. */
+    fun allowed(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
+    /** Die Erlaubnis wurde nicht erteilt. */
+    fun denied() { state = UpdateState.Failed(t("Ohne diese Erlaubnis kann die App Updates nicht einspielen", "Without this permission the app can't install updates"), infoOf(state)) }
 
     /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
     fun install(ctx: Context) {

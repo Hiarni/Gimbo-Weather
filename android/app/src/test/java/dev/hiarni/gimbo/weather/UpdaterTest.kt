@@ -49,4 +49,8 @@ class UpdaterTest {
         assertFalse("altes Paket", Updater.trusted("v9.9.9", alt, sha, block(sig(k, alt, sha)), pub))
         assertFalse("Unsinn", Updater.trusted("v9.9.9", apk, sha, block("$apk AAAA"), pub))
     }
+    @Test fun fehlerDerSucheHeissenRichtig() {
+        val limit = Updater.trouble("HTTP 403"); val server = Updater.trouble("HTTP 502"); val net = Updater.trouble("Unable to resolve host")
+        assertEquals(3, setOf(limit, server, net).size); assertTrue("HTTP 502" in server); assertEquals(net, Updater.trouble(null))
+    }
 }

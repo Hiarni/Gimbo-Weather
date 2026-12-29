@@ -77,7 +77,7 @@ class Jobs : JobService() {
                 if (Updater.state !is UpdateState.Failed) pr.edit().putString("updateDay", today).apply()
                 if (info != null && Updater.state is UpdateState.Available) {
                     if (pr.getString("updateNoted", "") != info.version) { Notes.show(c, Notes.INFO, 900, t("Gimbo Weather ${info.version} ist da", "Gimbo Weather ${info.version} is available"), info.notes.joinToString("\n").ifBlank { t("Tippen zum Ansehen", "Tap to view") }, "settings"); pr.edit().putString("updateNoted", info.version).apply() }
-                    if (s.updates == "auto" && Build.VERSION.SDK_INT >= 31) Updater.install(c)
+                    if (s.updates == "auto" && Build.VERSION.SDK_INT >= 31 && Updater.allowed(c)) Updater.install(c)
                 }
             }
         }

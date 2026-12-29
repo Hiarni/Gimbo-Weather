@@ -69,13 +69,29 @@ object Net {
     fun airUrl(p: Place) = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime" +
         "&current=european_aqi,pm10,pm2_5,ozone,nitrogen_dioxide,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
 
+    /** Ein Treffer der Ortssuche mit seiner Einwohnerzahl (0 = unbekannt). */
+    class Hit(val place: Place, val people: Long)
+    private fun hit(o: JSONObject) = Hit(Place(o.optLong("id").toString(), o.optString("name"), Place.round(o.getDouble("latitude")), Place.round(o.getDouble("longitude")), o.optString("country_code"),
+        listOf(o.optString("admin1"), o.optString("country")).filter { s -> s.isNotBlank() }.distinct().joinToString(", ")), o.optLong("population"))
+
+    /** Der Dienst kennt Namen nur in der gefragten Sprache (und Englisch): „Wien“ träfe auf einem englischen Handy nur Orte in den USA. */
+    internal fun languages(phone: String) = if (phone == "de") listOf("de") else listOf("en", "de", phone).distinct()
+
+    /** Treffer der App-Sprache, dazu die der anderen Sprachen: größere Orte davor, kleinere dahinter. */
+    internal fun merge(own: List<Hit>, more: List<Hit>): List<Hit> {
+        val new = more.filter { m -> own.none { it.place.id == m.place.id } }.distinctBy { it.place.id }; if (own.isEmpty()) return new; val top = own.maxOfOrNull { it.people } ?: 0
+        val (big, small) = new.partition { it.people > top }
+        return big.sortedByDescending { it.people }.take(4) + own + small.take(4)
+    }
+
     fun search(q: String): List<Place> {
-        val lang = t("de", "en")
-        val r = json("https://geocoding-api.open-meteo.com/v1/search?name=${URLEncoder.encode(q.trim(), "UTF-8")}&count=12&language=$lang").optJSONArray("results") ?: return emptyList()
-        return (0 until r.length()).map { r.getJSONObject(it) }.map {
-            Place(it.optLong("id").toString(), it.optString("name"), Place.round(it.getDouble("latitude")), Place.round(it.getDouble("longitude")), it.optString("country_code"),
-                listOf(it.optString("admin1"), it.optString("country")).filter { s -> s.isNotBlank() }.distinct().joinToString(", "))
-        }
+        val base = "https://geocoding-api.open-meteo.com/v1/"
+        fun ask(lang: String) = json("${base}search?name=${URLEncoder.encode(q.trim(), "UTF-8")}&count=12&language=$lang").optJSONArray("results").objects().map(::hit)
+        val langs = languages(java.util.Locale.getDefault().language); val more = langs.drop(1).map { l -> java.util.concurrent.CompletableFuture.supplyAsync { runCatching { ask(l) }.getOrDefault(emptyList()) } }
+        val own = ask(langs[0]); val all = merge(own, more.flatMap { it.get() })
+        // Namen und Land der Zusatztreffer in der Sprache der App
+        return all.map { h -> if (own.any { it === h }) java.util.concurrent.CompletableFuture.completedFuture(h.place)
+            else java.util.concurrent.CompletableFuture.supplyAsync { runCatching { hit(json("${base}get?id=${h.place.id}&language=${langs[0]}")).place }.getOrDefault(h.place) } }.map { it.get() }
     }
 
     /** Nowcast der GeoSphere Austria (1 km, 15 Minuten) für den Alpenraum; null, wo es ihn nicht gibt. */

@@ -255,4 +255,12 @@ class WeatherTest {
         assertEquals(65L, wait("2026-12-29T23:59:00+01:00[Europe/Vienna]")); assertEquals(86405L, wait("2026-12-29T00:00:00+01:00[Europe/Vienna]"))
         assertEquals(23 * 3600 + 5L, wait("2027-03-28T00:00:00+01:00[Europe/Vienna]")) // Tag der Zeitumstellung
     }
+    @Test fun places_are_found_by_their_german_name() {
+        fun hit(id: Int, name: String, people: Long) = Net.Hit(Place("$id", name, 0.0, 0.0, "", ""), people)
+        val own = listOf(hit(1, "Wien, Missouri", 0), hit(2, "Wiene", 520)); val german = listOf(hit(3, "Wien", 1_691_468), hit(1, "Wien", 0), hit(4, "Wienau", 65))
+        assertEquals(listOf("3", "1", "2", "4"), Net.merge(own, german).map { it.place.id })
+        assertEquals(listOf("3", "1", "4"), Net.merge(emptyList(), german).map { it.place.id }) // Kopenhagen: englisch gar kein Treffer
+        assertEquals(own, Net.merge(own, emptyList()))
+        assertEquals(listOf("de"), Net.languages("de")); assertEquals(listOf("en", "de"), Net.languages("en")); assertEquals(listOf("en", "de", "fr"), Net.languages("fr"))
+    }
 }

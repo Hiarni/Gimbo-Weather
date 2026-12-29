@@ -252,7 +252,12 @@ private fun AboutBlock(s: Settings, licenses: () -> Unit) {
     if (state is UpdateState.Downloading) LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth()) else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     val checked = remember(state) { Store.prefs.getLong("updateChecked", 0) }; if (checked > 0) Hint(t("Zuletzt geprüft: ", "Last checked: ") + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(checked)))
     info?.notes?.forEach { Text("✓  $it", color = c.onSurface, fontSize = 13.sp, lineHeight = 18.sp) }
-    if (info != null && !busy) GimboButton(t("Installieren", "Install"), Modifier.fillMaxWidth()) { thread { Updater.install(ctx) } } else if (!busy) GimboButton(t("Jetzt prüfen", "Check now"), Modifier.fillMaxWidth(), primary = false) { thread { Updater.check(ctx) } }
+    // Erst die Erlaubnis, dann laden: fragt Android mitten in der Installation, bricht sie beim Zurückgehen ab
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (Updater.allowed(ctx)) thread { Updater.install(ctx) } else Updater.denied() }
+    if (info != null && !busy && !Updater.allowed(ctx)) Hint(t("Beim ersten Mal fragt Android nach der Erlaubnis. Einschalten, zurückgehen, dann läuft das Update von selbst weiter.", "The first time, Android asks for permission. Turn it on, go back, and the update continues by itself."))
+    if (info != null && !busy) GimboButton(t("Installieren", "Install"), Modifier.fillMaxWidth()) {
+        if (Updater.allowed(ctx)) thread { Updater.install(ctx) } else runCatching { allow.launch(Intent(System.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", ctx.packageName, null))) }.onFailure { thread { Updater.install(ctx) } }
+    } else if (!busy) GimboButton(t("Jetzt prüfen", "Check now"), Modifier.fillMaxWidth(), primary = false) { thread { Updater.check(ctx) } }
     Pick(t("Neue Versionen", "New versions"), listOf("auto" to t("Automatisch", "Automatic"), "notify" to t("Nur Hinweis", "Notify only"), "off" to t("Aus", "Off")), s.updates) { v -> set { it.copy(updates = v) }; Jobs.schedule(ctx) }
     if (s.updates == "auto" && Build.VERSION.SDK_INT < 31) Hint(t("Vor Android 12 fragt das System bei jeder Installation nach.", "Before Android 12 the system asks for every installation."))
     WhatsNew()
