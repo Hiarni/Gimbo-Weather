@@ -86,6 +86,8 @@ data class Settings(
     /** Die Hinweise, die nachts übrig bleiben. */
     fun night() = copy(notifyRain = notifyRain && "rain" in nightKeep, notifyShower = notifyShower && "rain" in nightKeep, notifyFlash = notifyFlash && "flash" in nightKeep, notifyAurora = notifyAurora && "aurora" in nightKeep,
         notifyMorning = false, notifyGolden = false, notifyFrost = false, notifyHeat = false, notifyPollen = false)
+    /** Was zur Minute [m] des Tages gilt. */
+    fun at(m: Int) = if (asleep(m)) night() else this
     fun alerts() = notifyFlash || notifyAurora || notifyGolden || notifyWarn || notifyRain || notifyMorning || notifyStorm || notifyShower || notifyFrost || notifyHeat || notifyPollen
     /** Ist zur Minute [m] des Tages Nachtruhe? Sie endet um [early] Minuten früher, damit zum Aufstehen alles geladen ist. */
     fun asleep(m: Int, early: Int = 0): Boolean { if (!night) return false; val a = nightFrom * 60; val b = nightTo * 60 - early; return if (a > b) m >= a || m < b else m in a until b }

@@ -50,6 +50,9 @@ object Runs {
     class Row(val name: String, val value: String, val bad: Boolean)
     class State(val title: String, val note: String, val bad: Boolean, val known: Boolean, val slots: List<Slot>, val count: Int, val last: Long, val every: Int, val rows: List<Row>, val cause: Cause?)
 
+    /** Der wichtigste Grund, warum Hinweise ausbleiben. [late]: halbe Stunden ohne Lauf. */
+    internal fun cause(idle: Boolean, battery: Boolean, mute: Boolean, saver: Boolean, data: Boolean, late: Int) = when { idle -> null; battery -> Cause.BATTERY; mute -> Cause.NOTES; saver -> Cause.SAVER; data -> Cause.DATA; late >= 4 -> Cause.UNKNOWN; else -> null }
+
     fun state(c: Context): State {
         val s = Store.settings.value; val now = nowSec(); val l = marks(); val boot = now - SystemClock.elapsedRealtime() / 1000
         val slots = slots(l, now, boot) { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
@@ -66,7 +69,7 @@ object Runs {
             Row(t("Benachrichtigungen", "Notifications"), if (notes) t("Erlaubt", "Allowed") else t("Nicht erlaubt", "Not allowed"), !notes && alerts),
             Row(t("Datensparmodus", "Data saver"), if (dataBad) t("An", "On") else if (data == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED) t("Ausgenommen", "Exempt") else t("Aus", "Off"), dataBad),
             Row(t("Energiesparmodus", "Battery saver"), if (saver) t("An", "On") else t("Aus", "Off"), saver))
-        val cause = when { every == 0 && l.isNotEmpty() -> null; shut || rare -> Cause.BATTERY; !notes && alerts -> Cause.NOTES; saver -> Cause.SAVER; dataBad -> Cause.DATA; late >= 4 -> Cause.UNKNOWN; else -> null }
+        val cause = cause(every == 0 && l.isNotEmpty(), shut || rare, !notes && alerts, saver, dataBad, late)
         val title = when (cause) {
             Cause.BATTERY -> t("Android bremst die App", "Android is holding the app back"); Cause.NOTES -> t("Hinweise sind nicht erlaubt", "Notices aren't allowed")
             Cause.SAVER -> t("Energiesparmodus bremst", "Battery saver holds it back"); Cause.DATA -> t("Datensparmodus bremst", "Data saver holds it back"); Cause.UNKNOWN -> t("Läufe kommen zu spät", "Runs come late")

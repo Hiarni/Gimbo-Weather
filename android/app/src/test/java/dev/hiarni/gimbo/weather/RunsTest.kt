@@ -40,8 +40,17 @@ class RunsTest {
     @Test fun night_keeps_warnings_and_what_was_chosen() { val n = night.night(); assertTrue(n.notifyWarn && n.notifyAurora); assertFalse(n.notifyRain || n.notifyFlash || n.notifyMorning)
         assertTrue(night.copy(nightKeep = listOf("rain")).night().notifyRain); assertFalse(night.copy(notifyAurora = false).night().notifyAurora) }
     @Test fun night_runs_less_often() { fun t(s: Settings, q: Boolean) = Jobs.takt(s, false, q)
-        assertEquals(15, t(night, false)); assertEquals(60, t(night, true)); assertEquals(30, t(night.copy(nightKeep = emptyList()), true)); assertEquals(15, t(night.copy(nightKeep = listOf("flash")), true))
-        val none = Settings(notifyWarn = false, updates = "off"); assertEquals(0, t(none, true)); assertEquals(0, t(none, false)); assertEquals(30, t(none.copy(trip = true), false)); assertEquals(180, t(none.copy(trip = true), true)) }
+        assertEquals(15, t(night, false)); assertEquals(30, t(night, true)); assertEquals(60, t(night.copy(notifyWarn = false), true)); assertEquals(30, t(night.copy(nightKeep = emptyList()), true)); assertEquals(15, t(night.copy(nightKeep = listOf("flash")), true))
+        val none = Settings(notifyWarn = false, updates = "off"); assertEquals(0, t(none, true)); assertEquals(0, t(none, false)); assertEquals(30, t(none.copy(trip = true), false)); assertEquals(180, t(none.copy(trip = true), true))
+        assertEquals(30, Jobs.takt(none, true, false)); assertEquals(180, Jobs.takt(none, true, true)) // nur Widgets
+        assertEquals(60, t(none.copy(notifyMorning = true, every = 180), false)); assertEquals(180, t(none.copy(backupUri = "x", every = 180), false)) }
+    @Test fun only_the_chosen_notices_come_at_night() { val all = Settings(night = true, notifyWarn = true, notifyStorm = true, notifyRain = true, notifyShower = true, notifyFlash = true, notifyAurora = true, notifyGolden = true, notifyMorning = true, notifyFrost = true, notifyHeat = true, notifyPollen = true, nightKeep = emptyList())
+        val rest = Settings(night = true, notifyWarn = true, notifyStorm = true, nightKeep = emptyList()); assertEquals(rest, all.at(23 * 60)); assertEquals(all, all.at(12 * 60)); assertEquals(rest, all.at(359)); assertEquals(all, all.at(360))
+        assertEquals(rest.copy(notifyRain = true, notifyShower = true, nightKeep = listOf("rain")), all.copy(nightKeep = listOf("rain")).at(0)) }
+    @Test fun work_is_due_with_some_slack() { assertTrue(Jobs.due(0, now, 60)); assertFalse(Jobs.due(now - 3299, now, 60)); assertTrue(Jobs.due(now - 3300, now, 60)); assertTrue(Jobs.due(now + 10, now, 60)) }
+    @Test fun the_weightiest_cause_is_named() { fun c(idle: Boolean = false, battery: Boolean = false, mute: Boolean = false, saver: Boolean = false, data: Boolean = false, late: Int = 0): Runs.Cause? { return Runs.cause(idle, battery, mute, saver, data, late) }
+        assertEquals(Runs.Cause.BATTERY, c(battery = true, mute = true, late = 9)); assertEquals(Runs.Cause.NOTES, c(mute = true, saver = true)); assertEquals(Runs.Cause.SAVER, c(saver = true, data = true)); assertEquals(Runs.Cause.DATA, c(data = true))
+        assertNull(c(idle = true, saver = true, late = 9)); assertNull(c(late = 3)); assertEquals(Runs.Cause.UNKNOWN, c(late = 4)) }
     @Test fun dawn_comes_before_getting_up() { val z = ZoneId.of("Europe/Vienna"); fun at(h: Int, m: Int) = ZonedDateTime.of(2026, 12, 29, h, m, 0, 0, z)
         assertEquals((7 * 60 + 35) * 60_000L, Jobs.untilDawn(at(22, 0), 6)); assertEquals(5 * 60_000L, Jobs.untilDawn(at(5, 30), 6)); assertEquals(24 * 3600_000L, Jobs.untilDawn(at(5, 35), 6)) }
     @Test fun night_settings_survive() { val s = night.copy(nightFrom = 23, nightTo = 7, nightKeep = listOf("rain", "flash"), trip = true); assertEquals(s, Settings.of(JSONObject(s.json().toString())))
@@ -52,7 +61,14 @@ class RunsTest {
         val pack = at(28, 14).toEpochSecond(); assertFalse(Pocket.due(pack, at(29, 2), 6)); assertFalse(Pocket.due(pack, at(29, 5, 29), 6)); assertTrue(Pocket.due(pack, at(29, 5, 30), 6))
         assertFalse(Pocket.due(at(29, 5, 40).toEpochSecond(), at(29, 23), 6)); assertTrue(Pocket.due(0, at(29, 12), 6)); assertTrue(Pocket.due(at(31, 12).toEpochSecond(), at(29, 12), 6)) } // Uhr war vorgestellt
     private fun pack(at: Long) = Pocket.box(47.26, 11.39).let { b -> Pocket.Pack("Innsbruck", 47.26, 11.39, at, Grid(b[0], b[1], b[2], b[3], listOf(now, now + 3600), emptyMap())) }
-    @Test fun trip_belongs_to_a_place_that_may_wobble() { val p = { lat: Double, lon: Double -> Place("gps", "x", lat, lon) }; assertTrue(pack(now).of(p(47.27, 11.38))); assertFalse(pack(now).of(p(48.21, 16.37))); assertFalse(pack(now).of(p(47.26, 11.6))) }
+    @Test fun trip_belongs_to_a_place_that_may_wobble() { val p = { lat: Double, lon: Double -> Place("gps", "x", lat, lon) }; assertTrue(pack(now).of(p(47.27, 11.38))); assertFalse(pack(now).of(p(48.21, 16.37))); assertFalse(pack(now).of(p(47.26, 11.6))); assertFalse(pack(now).of(p(47.45, 11.39))) }
+    @Test fun trip_loads_by_itself_only_on_wifi() { assertTrue(Pocket.may(true, false, 0, now)); assertFalse(Pocket.may(true, true, 0, now)); assertFalse(Pocket.may(false, false, 0, now)); assertFalse(Pocket.may(true, false, now - 3299, now)); assertTrue(Pocket.may(true, false, now - 3300, now)) }
+    @Test fun saved_tiles_are_the_ones_the_map_asks_for() { fun same(s: TileSource, z: IntRange) { val o = s.only(z); assertEquals(s.id, o.id); assertEquals(z.first, o.minZ); assertEquals(z.last, o.maxZ); assertEquals(s.url(6, 33, 22), o.url(6, 33, 22)) }
+        same(Sources.radar("https://x", "/p"), Pocket.RAIN); same(Sources.dwd(now, now), Pocket.RAIN); same(Sources.satellite(now), Pocket.SAT) }
+    @Test fun nothing_is_reported_after_the_time_is_up() { val open = java.util.concurrent.CountDownLatch(1); val steps = java.util.concurrent.atomic.AtomicInteger(); val left = java.util.concurrent.CountDownLatch(2)
+        // Zwei hängen und lassen sich nicht abbrechen, wie ein Abruf ohne Antwort
+        val ok = Tiles.each(listOf(1, 2, 3, 4, 5), 300, { steps.incrementAndGet() }) { n -> if (n > 3) { while (true) try { open.await(); break } catch (_: InterruptedException) { }; left.countDown() } else if (n == 3) error("kaputt") }
+        assertEquals(2, ok); assertEquals(3, steps.get()); open.countDown(); assertTrue(left.await(5, java.util.concurrent.TimeUnit.SECONDS)); Thread.sleep(100); assertEquals(3, steps.get()) }
     @Test fun trip_fills_what_the_newer_map_lacks() { val k = pack(now); val x = Mercator.x(11.39); val y = Mercator.y(47.26); val vx = Mercator.x(16.37); val vy = Mercator.y(48.21)
         val vienna = Grid(vx - .001, vy - .001, vx + .001, vy + .001, listOf(now), emptyMap()); val here = Grid(x - .001, y - .001, x + .001, y + .001, listOf(now), emptyMap())
         assertTrue(k.beats(null, 0, vx, vy)); assertTrue(k.beats(vienna, now + 3600, x, y)); assertFalse(k.beats(here, now + 3600, x, y)); assertTrue(k.beats(here, now - 3600, x, y)); assertFalse(k.beats(vienna, now - 3600, vx, vy)) }
@@ -60,9 +76,14 @@ class RunsTest {
         val east = Pocket.tiles(Pocket.box(-17.0, 179.9), 6); assertTrue(east.all { it[1] in 0..63 }); assertTrue(east.any { it[1] == 63 } && east.any { it[1] == 0 }); assertTrue(Pocket.tiles(Pocket.box(89.0, 0.0), 5).all { it[2] in 0..31 }) }
     @Test fun trip_pack_survives() { val t = (0..48).map { now + it * 3600L }; val f = listOf("temp", "rain", "press", "u", "v").withIndex().associate { (n, k) -> k to Array(49) { h -> FloatArray(121) { n * 1000f + h + it / 121f } } }
         val p = Pocket.Pack("Innsbruck", 47.26, 11.39, now, Grid(.1, .2, .3, .4, t, f), now - 60, """{"host":"https://x","radar":{"past":[{"time":5,"path":"/a"}]}}""", true); val q = Pocket.decode(Pocket.encode(p))
-        assertEquals(p.name, q.name); assertEquals(p.at, q.at); assertEquals(p.radarAt, q.radarAt); assertTrue(q.dwd); assertEquals(t, q.grid.times); assertEquals(.4, q.grid.y1, 0.0); assertEquals(1, q.past.size)
+        assertEquals(p.name, q.name); assertEquals(listOf(47.26, 11.39, .1, .2, .3), listOf(q.lat, q.lon, q.grid.x0, q.grid.y0, q.grid.x1)); assertEquals(p.radar, q.radar); assertEquals(p.at, q.at); assertEquals(p.radarAt, q.radarAt); assertTrue(q.dwd); assertEquals(t, q.grid.times); assertEquals(.4, q.grid.y1, 0.0); assertEquals(1, q.past.size)
         for (k in f.keys) for (h in 0..48) assertArrayEquals(f[k]!![h], q.grid.fields[k]!![h], 0f)
-        assertTrue(runCatching { Pocket.decode(byteArrayOf(1, 2, 3)) }.isFailure) }
+        assertTrue(runCatching { Pocket.decode(byteArrayOf(1, 2, 3)) }.isFailure)
+        val good = Pocket.encode(p); assertTrue(runCatching { Pocket.decode(good.copyOf(good.size / 2)) }.isFailure)
+        val plain = java.util.zip.GZIPInputStream(good.inputStream()).readBytes().also { it[3] = 2 }; val b = java.io.ByteArrayOutputStream(); java.util.zip.GZIPOutputStream(b).use { it.write(plain) }; assertTrue(runCatching { Pocket.decode(b.toByteArray()) }.isFailure) // fremder Aufbau
+        // Unbrauchbares gar nicht erst speichern
+        fun bad(times: List<Long>, radar: String) = runCatching { Pocket.encode(Pocket.Pack("x", 1.0, 1.0, now, Grid(.1, .2, .3, .4, times, f), 0, radar)) }.isFailure
+        assertTrue(bad(emptyList(), "")); assertTrue(bad(t, "x".repeat(60_000))) }
     @Test fun saved_radar_keeps_its_names() { val past = (12 downTo 0).map { Frame(now - it * 600L, Sources.radar("https://x", "/$it"), "RainViewer") }; val later = now + 3000
         fun ids(l: List<Frame>) = l.filter { it.origin == "DWD" }.associate { it.time to it.source!!.id }
         val saved = ids(Radar.timeline(past, now, true)); val used = ids(Radar.timeline(past, later, true, now))
@@ -70,6 +91,9 @@ class RunsTest {
     @Test fun saved_values_at_a_spot() { val b = Pocket.box(47.26, 11.39); fun all(v: Double) = Array(3) { h -> FloatArray(121) { (v + h).toFloat() } }
         // Westwind mit 20 km/h: u zeigt nach Osten
         val g = Grid(b[0], b[1], b[2], b[3], listOf(now, now + 3600, now + 7200), mapOf("temp" to all(5.0), "rain" to all(.0), "press" to all(1010.0), "u" to Array(3) { FloatArray(121) { 20f } }, "v" to Array(3) { FloatArray(121) }))
-        val p = g.at(47.0, 11.0, now + 3700)!!; assertEquals(6.0, p.temp, .01); assertEquals(1.0, p.rain, .01); assertEquals(20.0, p.wind, .01); assertEquals(270.0, p.dir, .01); assertNull(g.at(52.5, 13.4, now)) }
+        val p = g.at(47.0, 11.0, now + 3700)!!; assertEquals(6.0, p.temp, .01); assertEquals(1.0, p.rain, .01); assertEquals(20.0, p.wind, .01); assertEquals(270.0, p.dir, .01); assertNull(g.at(52.5, 13.4, now))
+        assertEquals(7.0, g.at(47.0, 11.0, now + 10_799)!!.temp, .01); assertNull(g.at(47.0, 11.0, now + 10_800)) // hinter dem Ende
+        fun dir(v: Float) = Grid(b[0], b[1], b[2], b[3], g.times, g.fields + ("u" to Array(3) { FloatArray(121) }) + ("v" to Array(3) { FloatArray(121) { v } })).at(47.0, 11.0, now)!!.dir
+        assertEquals(0.0, dir(20f) % 360, .01); assertEquals(180.0, dir(-20f), .01) }
     @Test fun map_without_any_picture_starts_now() { val t = Radar.timeline(emptyList(), now + 1500, false); assertEquals(now, t.first().time); assertTrue(t.all { it.source == null }) }
 }

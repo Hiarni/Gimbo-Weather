@@ -27,10 +27,12 @@ object Shower {
 
     /** Nach einem Abruf des gewählten Orts: Niederschlag merken und zeigen. */
     @Synchronized fun check(c: Context, p: Place, f: Forecast) {
-        if (!Store.settings.value.notifyShower || chosen()?.id != p.id) return; val s = f.spell(nowSec()) ?: return clear(c)
+        if (!wanted() || chosen()?.id != p.id) return; val s = f.spell(nowSec()) ?: return clear(c)
         Store.prefs.edit().putString("shower", JSONObject().put("from", s.from).put("to", s.to ?: 0L).put("snow", s.snow).put("place", p.id).put("name", p.name).put("off", f.off(s.from)).toString()).apply(); show(c)
     }
 
+    /** Eingeschaltet und nicht gerade Nachtruhe. */
+    private fun wanted() = Store.settings.value.at(Jobs.minute()).notifyShower
     private fun chosen() = Store.places.value.getOrNull(Store.current.value)
     private fun kept(k: String) = runCatching { JSONObject(Store.prefs.getString(k, "")!!) }.getOrNull()
 
@@ -54,7 +56,7 @@ object Shower {
     @Synchronized fun show(c: Context) {
         val m = c.getSystemService(NotificationManager::class.java); val now = nowSec(); val o = kept("shower") ?: return
         val s = Spell(o.getLong("from"), o.getLong("to").takeIf { it > 0 }, o.getBoolean("snow"), 0.0); val place = o.getString("place"); val off = o.getInt("off")
-        if (!Store.settings.value.notifyShower || chosen()?.id != place) return clear(c)
+        if (!wanted() || chosen()?.id != place) return clear(c)
         val v = view(s, o.getString("name"), now) { stamp(it, it, off) }
         if (v == null) { m.cancel(ID); return }
         val until = kept(QUIET)?.optLong(place) ?: 0; hush(s, until)?.let { if (it > until) hold(place, it); m.cancel(ID); return }
