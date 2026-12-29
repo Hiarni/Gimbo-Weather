@@ -58,7 +58,7 @@ class Jobs : JobService() {
             if (min == 0) { js.cancel(ID); js.cancel(DAWN); Runs.plan(0); return }
             dawn(c, s, js)
             // Unverändert: laufenden Takt nicht neu beginnen, sonst rückt der nächste Lauf bei jedem Öffnen weiter
-            if (js.getPendingJob(ID)?.intervalMillis == every) return
+            if (js.getPendingJob(ID)?.intervalMillis == every) { if (Runs.marks().isEmpty()) Runs.plan(min); return }
             // Nur in der zweiten Hälfte des Takts: sonst liefe die Aufgabe gleich beim Anmelden, mitten im Start der App
             js.schedule(JobInfo.Builder(ID, ComponentName(c, Jobs::class.java)).setPeriodic(every, every / 2).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build()); Runs.plan(min)
         }

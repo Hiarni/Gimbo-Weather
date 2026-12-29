@@ -72,7 +72,7 @@ object Runs {
             Cause.SAVER -> t("Energiesparmodus bremst", "Battery saver holds it back"); Cause.DATA -> t("Datensparmodus bremst", "Data saver holds it back"); Cause.UNKNOWN -> t("Läufe kommen zu spät", "Runs come late")
             null -> if (every == 0 && l.isNotEmpty()) t("Nichts geplant", "Nothing planned") else if (l.none { it.ran }) t("Wird noch beobachtet", "Still observing") else t("Läuft wie geplant", "Running as planned") }
         val note = when (cause) {
-            null -> if (every == 0) t("Ohne Widgets und Hinweise ruht die App im Hintergrund", "Without widgets and notices the app rests in the background") else t("Geplant ist etwa alle $every Minuten ein Lauf", "A run is planned about every $every minutes")
+            null -> if (l.isEmpty()) t("Hier steht mehr nach dem ersten Lauf im Hintergrund", "More to see here after the first background run") else if (every == 0) t("Ohne Widgets und Hinweise ruht die App im Hintergrund", "Without widgets and notices the app rests in the background") else t("Geplant ist etwa alle $every Minuten ein Lauf", "A run is planned about every $every minutes")
             Cause.NOTES -> t("Die App läuft, darf aber nichts melden", "The app runs but may not notify you")
             Cause.DATA -> t("Unterwegs lädt die App im Hintergrund nichts", "On mobile data the app loads nothing in the background")
             else -> t("Hinweise können Stunden zu spät kommen", "Notices can be hours late") }
