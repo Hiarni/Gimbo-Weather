@@ -178,7 +178,7 @@ object Store {
 
     /** Kp-Vorhersage für Polarlichter, weltweit gleich, höchstens alle drei Stunden geladen. */
     val kp = mutableStateOf<List<Pair<Long, Double>>>(emptyList()); @Volatile private var kpAt = 0L; private val kpLock = Any() // eigene Sperre: sonst wartet init() auf das Netz
-    fun loadKp() = synchronized(kpLock) { if (nowSec() - kpAt >= 3 * 3600) runCatching { Net.kp() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { kp.value = it; kpAt = nowSec() } }
+    fun loadKp() = synchronized(kpLock) { if (nowSec() - kpAt !in 0 until 3 * 3600) runCatching { Net.kp() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { kp.value = it; kpAt = nowSec() } }
 
     // Sicherung
 

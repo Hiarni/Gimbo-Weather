@@ -162,7 +162,7 @@ fun StormScreen(bottom: Dp) {
     var live by remember { mutableStateOf(StormMemory.live) }; var bad by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(again) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
-        if (live == null || nowSec() - StormMemory.at > 1800) { val x = withContext(Dispatchers.IO) { runCatching { Storms.load() }.getOrNull() }; bad = x == null; if (x != null) { live = x; StormMemory.live = x; StormMemory.at = nowSec() } }
+        if (live == null || nowSec() - StormMemory.at !in 0..1800) { val x = withContext(Dispatchers.IO) { runCatching { Storms.load() }.getOrNull() }; bad = x == null; if (x != null) { live = x; StormMemory.live = x; StormMemory.at = nowSec() } }
         delay(if (bad) 120_000 else 600_000) } } }
     val archive by produceState(emptyList<Storm>()) { value = withContext(Dispatchers.IO) { runCatching { Storms.archive(ctx) }.getOrDefault(emptyList()) } }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }

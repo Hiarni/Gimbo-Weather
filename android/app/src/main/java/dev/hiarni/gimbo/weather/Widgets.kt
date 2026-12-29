@@ -11,6 +11,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.util.TypedValue
@@ -76,7 +77,9 @@ object Widgets {
             for (v in listOf(R.id.hours, R.id.minutes)) r.setTextViewTextSize(v, TypedValue.COMPLEX_UNIT_DIP, size)
             r.setTextColor(R.id.hours, look.ink); r.setTextColor(R.id.minutes, if (l.color) (if (l.ink == "dark") 0xFF5E8A3C.toInt() else Look.MOSS) else look.dim(.75f))
             r.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, small); r.setTextColor(R.id.date, look.ink); r.setTextViewTextSize(R.id.weather, TypedValue.COMPLEX_UNIT_DIP, small); r.setTextColor(R.id.weather, look.ink)
-            val pat = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"); r.setCharSequence(R.id.date, "setFormat24Hour", pat); r.setCharSequence(R.id.date, "setFormat12Hour", pat)
+            // Die Wörter setzt der Startbildschirm in der Handysprache, also muss auch die Reihenfolge von dort kommen, nicht aus der Sprache der App
+            val phone = if (Build.VERSION.SDK_INT >= 33) c.getSystemService(android.app.LocaleManager::class.java).systemLocales[0] ?: Locale.getDefault() else Locale.getDefault()
+            val pat = DateFormat.getBestDateTimePattern(phone, "EEEEdMMMM"); r.setCharSequence(R.id.date, "setFormat24Hour", pat); r.setCharSequence(R.id.date, "setFormat12Hour", pat)
             val n = rep?.forecast?.at(Demo.now()); r.setTextViewText(R.id.weather, if (n == null) "" else "  ·  " + look.units.temp(n.temp))
         }
         r.setContentDescription(R.id.image, k.title); r.setOnClickPendingIntent(R.id.root, open)

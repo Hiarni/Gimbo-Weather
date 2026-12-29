@@ -77,7 +77,7 @@ fun MapScreen(bottom: Dp) {
     var now by remember { mutableLongStateOf(nowSec()) }
     var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; val life = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec()
-        if (now - MapMemory.pastAt > 240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
+        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
         delay(60_000) } } }
     val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
