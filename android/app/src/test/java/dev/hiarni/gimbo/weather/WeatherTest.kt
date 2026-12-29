@@ -216,4 +216,7 @@ class WeatherTest {
         val n = Grid.N; val row = FloatArray(n * n) { (it % n).toFloat() }; val g = Grid(-.1, .3, .1, .5, listOf(0L), emptyMap())
         assertEquals(g.sample(row, -.05, .4), g.sample(row, .95, .4), 1e-4f); assertEquals(g.sample(row, .05, .4), g.sample(row, 1.05, .4), 1e-4f); assertTrue(g.sample(row, .95, .4) < g.sample(row, .05, .4))
     }
+    @Test fun only_own_backups_count() {
+        assertTrue(Store.isBackup("""{"app":"Gimbo Weather","places":[]}""")); for (x in listOf("", "{", "{}", """{"app":"Gimbo Weather"}""", """{"app":"Andere","places":[]}""")) assertFalse(Store.isBackup(x))
+    }
 }

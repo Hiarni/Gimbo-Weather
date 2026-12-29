@@ -67,21 +67,21 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | Area | What it does |
 |---|---|
 | **Home page** | Day arc with time control, five days, rain by the quarter hour (1 km resolution in the Alps), landscape with rain, snow, fog, thunderstorms and moon phase |
-| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, comparison of several weather models; every card can be hidden |
+| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, comparison of several weather models; most cards can be hidden |
 | **Advice** | Clothing and airing, best time for running, cycling, barbecue, laundry and stargazing, comparison with yesterday and a year ago |
 | **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
 | **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
 | **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
 | **Notices** | Severe weather from the level you choose, rain, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
-| **Places** | As many as you like, swipe to switch, travel view to compare, approximate location only |
+| **Places** | Up to 30, swipe to switch, travel view to compare, approximate location only |
 | **Settings** | Look, units, weather model, map quality and data use, backup by hand and daily |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
 
 ## What works, what doesn't
 
 - **Warnings** are available for Austria, Germany, Switzerland and the USA, from the official service in each case.
-- **Lightning** comes from the weather satellite: Europe, Africa, the Middle East and the Atlantic, about 12 minutes delayed. There is no free source for America and Asia.
+- **Lightning** comes from the weather satellite: Europe, Africa, the Middle East and the Atlantic, 15 to 20 minutes delayed. There is no free source for America and Asia.
 - **Radar forecast** covers two hours wherever the German radar can see; elsewhere the radar ends at now and the model takes over.
 - **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
 - **Notices** follow Android's schedule, so not to the minute. If your phone restricts apps heavily, set the battery to "Unrestricted".
@@ -97,7 +97,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 ## Data
 
-Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (also via [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Maps: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Storms: GDACS. Aurora: NOAA SWPC. Borders and places: Natural Earth. None of these services endorses or reviews this app.
+Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (also via [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Maps: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Storms: GDACS, archive NOAA IBTrACS. Aurora: NOAA SWPC. Borders and places: Natural Earth. None of these services endorses or reviews this app.
 
 ## License
 

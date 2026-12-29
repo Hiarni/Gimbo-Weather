@@ -145,7 +145,9 @@ private fun Bar(tab: String, side: Boolean, glass: Boolean, go: (String) -> Unit
 @Composable
 private fun rememberLocate(done: () -> Unit): Pair<Boolean, () -> Unit> {
     val ctx = LocalContext.current; var busy by remember { mutableStateOf(false) }; var none by remember { mutableStateOf(false) }
-    fun find() { busy = true; Locate.find(ctx) { l -> if (l == null) { busy = false; none = true } else thread { val p = Locate.place(ctx, l); (ctx as ComponentActivity).runOnUiThread { busy = false; Store.add(p); done() } } } }
+    // Kommt der Standort erst, wenn schon ein anderer Ort gewählt oder die Suche zu ist, zählt er nicht mehr
+    val gone = remember { java.util.concurrent.atomic.AtomicBoolean() }; DisposableEffect(Unit) { gone.set(false); onDispose { gone.set(true) } }
+    fun find() { busy = true; Locate.find(ctx) { l -> if (gone.get()) return@find; if (l == null) { busy = false; none = true } else thread { val p = Locate.place(ctx, l); (ctx as ComponentActivity).runOnUiThread { if (!gone.get()) { busy = false; Store.add(p); done() } } } } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) find() else none = true }
     if (none) GimboDialog({ none = false }, t("Kein Standort", "No location"), { DialogButton("OK") { none = false } }) { Text(if (Locate.allowed(ctx)) t("Android hat gerade keinen Standort. Ist er in den Schnelleinstellungen eingeschaltet?", "Android has no location right now. Is it turned on in quick settings?") else t("Ohne die Erlaubnis geht es auch: Such deinen Ort einfach nach Namen.", "It works without permission too: just search for your place by name."), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, lineHeight = 21.sp) }
     return busy to { if (Locate.allowed(ctx)) find() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }

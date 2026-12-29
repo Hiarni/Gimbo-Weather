@@ -2,6 +2,7 @@ package dev.hiarni.gimbo.weather
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.AtomicFile
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,10 +85,12 @@ object Store {
         prefs.edit().putInt("current", current.value).apply()
     }
 
+    const val MAX = 30
     fun add(p: Place) {
         val at = places.value.indexOfFirst { it.id == p.id || (it.gps && p.gps) }
         if (at >= 0) { setPlaces(places.value.toMutableList().also { it[at] = p }); select(at) }
-        else if (places.value.size < 30) { setPlaces(if (p.gps) listOf(p) + places.value else places.value + p); select(places.value.indexOf(p)) }
+        else if (places.value.size < MAX) { setPlaces(if (p.gps) listOf(p) + places.value else places.value + p); select(places.value.indexOf(p)) }
+        else { android.widget.Toast.makeText(app, t("Mehr als $MAX Orte gehen nicht. Entferne zuerst einen.", "$MAX places is the limit. Remove one first."), android.widget.Toast.LENGTH_LONG).show(); return }
         refresh(p, true)
         Jobs.schedule(app)
     }
@@ -177,21 +180,31 @@ object Store {
         setPlaces(p); refreshAll(true); Jobs.schedule(app)
     }
 
-    /** Tägliche Kopie in den gewählten Ordner; true, wenn geschrieben. */
-    fun backupToFolder(): Boolean = runCatching {
-        val tree = Uri.parse(settings.value.backupUri.ifBlank { return false })
-        val r = app.contentResolver
-        val root = android.provider.DocumentsContract.getTreeDocumentId(tree)
-        val name = "Gimbo-Weather-Sicherung.json"
-        val kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, root)
-        val cols = arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-        val found = r.query(kids, cols, null, null, null)?.use { c -> var id: String? = null; while (c.moveToNext()) if (c.getString(1) == name) id = c.getString(0); id }
-        val doc = if (found != null) android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, found)
-            else android.provider.DocumentsContract.createDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, root), "application/json", name)
-        r.openOutputStream(doc!!, "wt")!!.use { it.write(backup().toByteArray()) }
-        prefs.edit().putLong("backupAt", System.currentTimeMillis()).apply()
-        true
-    }.getOrDefault(false)
+    fun isBackup(text: String) = runCatching { JSONObject(text).run { optString("app") == "Gimbo Weather" && has("places") } }.getOrDefault(false)
+
+    private const val NOW = "Gimbo-Weather-Sicherung.json"; private const val BEFORE = "Gimbo-Weather-Sicherung-vorher.json"
+
+    /** Dateien direkt in einem vom Benutzer gewählten Ordner. */
+    private class Folder(uri: String) {
+        val tree: Uri = Uri.parse(uri); val r = app.contentResolver; val root = DocumentsContract.getTreeDocumentId(tree)!!
+        val docs = mutableMapOf<String, Uri>().also { m -> r.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, root), arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)!!
+            .use { c -> while (c.moveToNext()) m[c.getString(1)] = DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)) } }
+        fun read(name: String): String? = docs[name]?.let { d -> r.openInputStream(d)!!.use { it.readUpTo(1_000_000) }.toString(Charsets.UTF_8) }
+        fun write(name: String, text: String) { val d = docs.getOrPut(name) { DocumentsContract.createDocument(r, DocumentsContract.buildDocumentUriUsingTree(tree, root), "application/json", name)!! }
+            r.openOutputStream(d, "wt")!!.use { it.write(text.toByteArray()) }; check(read(name) == text) }
+    }
+
+    /** Sicherung, die in diesem Ordner schon liegt. Wirft, wenn er sich nicht lesen lässt. */
+    fun backupIn(uri: String): String? = Folder(uri).let { f -> listOf(NOW, BEFORE).firstNotNullOfOrNull { n -> f.read(n)?.takeIf(::isBackup) } }
+
+    /** Tägliche Kopie in den gewählten Ordner; true, wenn geschrieben und nachgelesen. Die vorige Fassung bleibt als zweite Datei. */
+    @Synchronized fun backupToFolder(): Boolean {
+        val ok = runCatching { val f = Folder(settings.value.backupUri.ifBlank { return false }); val text = backup(); val had = runCatching { f.read(NOW) }.getOrNull()
+            if (had != null && had != text && isBackup(had)) f.write(BEFORE, had)
+            f.write(NOW, text) }.isSuccess
+        prefs.edit().putBoolean("backupFailed", !ok).apply { if (ok) putLong("backupAt", nowSec()) }.apply()
+        return ok
+    }
 
     /** Eigenes Foto, auf Bildschirmgröße verkleinert in der App abgelegt. */
     val photoFile get() = File(app.filesDir, "photo.jpg")

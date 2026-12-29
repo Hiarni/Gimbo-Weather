@@ -191,9 +191,9 @@ private fun SpotCard(s: Spot, u: Units, now: Long, close: () -> Unit) {
         else {
             Text("${u.tempFull(n.temp)}, ${kindName(n.code, n.day)}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(t("Wind ${u.wind(n.wind)} aus ${compass(n.dir)}, Böen ${u.wind(n.gust)}\nLuftdruck ${u.pressure(n.pressure)}, Feuchte ${u.percent(n.humidity)}", "Wind ${u.wind(n.wind)} from ${compass(n.dir)}, gusts ${u.wind(n.gust)}\nPressure ${u.pressure(n.pressure)}, humidity ${u.percent(n.humidity)}"), color = Color.White.copy(alpha = .85f), fontSize = 13.sp, lineHeight = 19.sp)
-            if (Store.places.value.size < 30) Text(if (saved) t("Gespeichert", "Saved") else t("Als Ort speichern", "Save as place"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(enabled = !saved) {
+            if (Store.places.value.size < Store.MAX) Text(if (saved) t("Gespeichert", "Saved") else t("Als Ort speichern", "Save as place"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(enabled = !saved) {
                 saved = true; val a = Place.round(s.lat); val b = Place.round(s.lon); val near1 = near?.takeIf { kotlin.math.abs(it.lat - a) + kotlin.math.abs(it.lon - b) < .6 }
-                val p = Place("m$a,$b", near1?.name ?: "$a, $b", a, b, near1?.country.orEmpty()); MapMemory.place = p.id; Store.add(p) }.padding(vertical = 12.dp))
+                val p = Place("m$a,$b", near1?.name ?: "$a, $b", a, b, near1?.country.orEmpty()); MapMemory.place = "${p.id} ${p.lat} ${p.lon}"; Store.add(p) }.padding(vertical = 12.dp))
         }
     }
 }

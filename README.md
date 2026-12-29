@@ -67,21 +67,21 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | Bereich | Was es tut |
 |---|---|
 | **Startseite** | Tagesbogen mit Zeitregler, fünf Tage, Regen auf die Viertelstunde (Alpenraum auf 1 km genau), Landschaft mit Regen, Schnee, Nebel, Gewitter und Mondphase |
-| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond, UV, Luftqualität, Pollen, Vergleich mehrerer Wettermodelle; jede Karte ausblendbar |
+| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond, UV, Luftqualität, Pollen, Vergleich mehrerer Wettermodelle; die meisten Karten ausblendbar |
 | **Rat** | Kleidung und Lüften, bestes Zeitfenster für Laufen, Radfahren, Grillen, Wäsche und Sterne, Vergleich mit gestern und vor einem Jahr |
 | **Berg** | Schneefall- und Nullgradgrenze, Temperatur und Wind auf 1500 und 3000 m, Schneehöhe |
 | **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
 | **Stürme** | Aktive tropische Wirbelstürme, letzte 60 Tage und Archiv, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
 | **Hinweise** | Unwetter ab gewählter Stufe, Regen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
-| **Orte** | Beliebig viele, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
+| **Orte** | Bis zu 30, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
 | **Einstellungen** | Darstellung, Einheiten, Wettermodell, Kartenqualität und Datenverbrauch, Sicherung von Hand und täglich |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
 ## Was geht, was nicht
 
 - **Warnungen** gibt es für Österreich, Deutschland, die Schweiz und die USA, dort jeweils vom amtlichen Dienst.
-- **Blitze** kommen vom Wettersatelliten: Europa, Afrika, Naher Osten und Atlantik, rund 12 Minuten verzögert. Für Amerika und Asien gibt es keine freie Quelle.
+- **Blitze** kommen vom Wettersatelliten: Europa, Afrika, Naher Osten und Atlantik, 15 bis 20 Minuten verzögert. Für Amerika und Asien gibt es keine freie Quelle.
 - **Radar-Vorhersage** reicht dort zwei Stunden, wo das deutsche Radar hinsieht, sonst endet das Radar bei jetzt und das Modell übernimmt.
 - **Berg, Polarlicht und Zeitfenster** sind Rechenwerte aus Wettermodellen. Sie ersetzen weder Lawinenbericht noch amtliche Warnung.
 - **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Hält das Handy Apps stark zurück, den Akku auf „Nicht eingeschränkt“ stellen.
@@ -97,7 +97,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 ## Daten
 
-Wetter: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (auch über [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Karten: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Stürme: GDACS. Polarlicht: NOAA SWPC. Grenzen und Orte: Natural Earth. Kein Dienst steht hinter dieser App oder prüft sie.
+Wetter: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (auch über [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Karten: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Stürme: GDACS, Archiv IBTrACS der NOAA. Polarlicht: NOAA SWPC. Grenzen und Orte: Natural Earth. Kein Dienst steht hinter dieser App oder prüft sie.
 
 ## Lizenz
 
