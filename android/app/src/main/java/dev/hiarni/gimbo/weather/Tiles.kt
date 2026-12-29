@@ -31,7 +31,10 @@ object Mercator {
 }
 
 /** Kachelquelle. [id] enthält die Bildzeit, darum bleibt eine geladene Kachel gültig. */
-class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val clean: ((Bitmap) -> Bitmap)? = null, val alt: ((String) -> List<String>)? = null, /** Zuschlag auf die Kachelstufe, unter null gröber. */ val coarse: Double = 0.0, val url: (z: Int, x: Int, y: Int) -> String)
+class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val clean: ((Bitmap) -> Bitmap)? = null, val alt: ((String) -> List<String>)? = null, /** Zuschlag auf die Kachelstufe, unter null gröber. */ val coarse: Double = 0.0, val url: (z: Int, x: Int, y: Int) -> String) {
+    /** Dieselbe Quelle, nur mit den gespeicherten Stufen. */
+    fun only(z: IntRange) = TileSource(id, maxOf(minZ, z.first), minOf(maxZ, z.last), px, clean, alt, coarse, url)
+}
 
 object Sources {
     private fun iso(t: Long) = Instant.ofEpochSecond(t).toString()
@@ -163,12 +166,23 @@ object Tiles {
         throw miss!!
     }
 
+    private fun disk(key: String) = File(dir, MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) })
+    private fun store(f: File, data: ByteArray) { val tmp = File(dir, f.name + "." + Thread.currentThread().id); tmp.writeBytes(data); tmp.renameTo(f); if (saved.incrementAndGet() % 400 == 0) trim(LIMIT) }
+
+    /** Legt Kacheln nur auf die Festplatte und wartet darauf, höchstens zwei Minuten. Ergebnis: wie viele da sind. */
+    fun save(list: List<Pair<TileSource, IntArray>>, step: (Int) -> Unit): Int {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(5); val ok = java.util.concurrent.atomic.AtomicInteger(); val done = java.util.concurrent.atomic.AtomicInteger()
+        for ((s, k) in list) pool.execute { runCatching { val key = "${s.id}/${k[0]}/${k[1]}/${k[2]}"; val url = s.url(k[0], k[1], k[2]); val f = disk(key)
+            if (url.isNotEmpty() && !f.exists()) { val data = load(Job(key, url, s)); val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, o); check(o.outWidth > 0); store(f, data) }; ok.incrementAndGet() }; step(done.incrementAndGet()) }
+        pool.shutdown(); pool.awaitTermination(120, java.util.concurrent.TimeUnit.SECONDS); pool.shutdownNow(); return ok.get()
+    }
+
     private fun fetch(j: Job) {
-        val f = File(dir, MessageDigest.getInstance("SHA-1").digest(j.key.toByteArray()).joinToString("") { "%02x".format(it) })
+        val f = disk(j.key)
         val data = if (f.exists()) f.readBytes() else load(j)
         val b = BitmapFactory.decodeByteArray(data, 0, data.size)
         if (b == null) { f.delete(); error("kein Bild") }
-        if (!f.exists()) { val tmp = File(dir, f.name + "." + Thread.currentThread().id); tmp.writeBytes(data); tmp.renameTo(f); if (saved.incrementAndGet() % 400 == 0) trim(LIMIT) }
+        if (!f.exists()) store(f, data)
         memory(j.key).put(j.key, j.clean?.invoke(b) ?: b); failed.remove(j.key)
     }
 

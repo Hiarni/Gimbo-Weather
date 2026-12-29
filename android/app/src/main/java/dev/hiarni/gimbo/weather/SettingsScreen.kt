@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,13 +69,15 @@ import kotlin.math.roundToInt
 
 private fun set(f: (Settings) -> Settings) = Store.update(f)
 
-private class Block(val id: String, val icon: ImageVector, val title: String, val sub: String, val content: @Composable () -> Unit)
+private class Block(val id: String, val icon: ImageVector, val title: String, val sub: String, val warn: Boolean = false, val content: @Composable () -> Unit)
 
 @Composable
 fun SettingsScreen(bottom: Dp) {
     val s = Store.settings.value; val c = MaterialTheme.colorScheme; var open by rememberSaveable { mutableStateOf("") }; var page by rememberSaveable { mutableStateOf("") }
     BackHandler(page.isNotEmpty()) { page = "" }
     val u = Units(s); val placed = Widgets.placed(LocalContext.current).size
+    val ctx = LocalContext.current; var tick by remember { mutableIntStateOf(0) }; androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val runs = remember(tick, s, open) { Runs.state(ctx) }
     val groups = listOf(
         t("Aussehen", "Appearance") to listOf(
             Block("look", Ic.Palette, t("Darstellung", "Display"), styleName(s.style)) { LookBlock(s) },
@@ -82,8 +85,9 @@ fun SettingsScreen(bottom: Dp) {
             Block("units", Icons.Rounded.Thermostat, t("Einheiten", "Units"), listOf(if (s.temp == "f") "°F" else "°C", u.windUnit, if (s.rain == "in") "in" else "mm", when (s.pressure) { "inhg" -> "inHg"; "mmhg" -> "mmHg"; else -> "hPa" }).joinToString(", ")) { UnitBlock(s) }),
         t("Wetter", "Weather") to listOf(
             Block("source", Icons.Rounded.CloudQueue, t("Wettermodell", "Weather model"), modelName(s.model)) { ModelBlock(s) },
-            Block("map", Icons.Rounded.Map, t("Karte", "Map"), t("Bildqualität, Datenverbrauch, Tempo", "Image quality, data use, speed")) { MapBlock(s) },
-            Block("notes", Ic.Bell, t("Warnungen und Hinweise", "Warnings and notices"), notesText(s)) { NotesBlock(s) }),
+            Block("map", Icons.Rounded.Map, t("Karte", "Map"), t("Bildqualität, unterwegs, Tempo", "Image quality, on the go, speed")) { MapBlock(s) },
+            Block("notes", Ic.Bell, t("Warnungen und Hinweise", "Warnings and notices"), notesText(s)) { NotesBlock(s) },
+            Block("runs", Icons.Rounded.MonitorHeart, t("Zuverlässigkeit", "Reliability"), runs.title, runs.bad) { RunsBlock(runs) }),
         "App" to listOf(
             Block("backup", Ic.Folder, t("Sicherung", "Backup"), t("Orte und Einstellungen", "Places and settings")) { BackupBlock(s) },
             Block("privacy", Ic.Shield, t("Datenschutz", "Privacy"), t("Alle Verbindungen, Standort", "All connections, location")) { PrivacyBlock() },
@@ -99,7 +103,7 @@ fun SettingsScreen(bottom: Dp) {
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 70.dp), .7.dp, c.outlineVariant)
                     val on = open == b.id
                     Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (on) t("Zuklappen", "Collapse") else t("Aufklappen", "Expand")) { open = if (on) "" else b.id }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(c.primaryContainer), Alignment.Center) { Icon(b.icon, null, tint = c.primary, modifier = Modifier.size(22.dp)) }
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (b.warn) WarnBack else c.primaryContainer), Alignment.Center) { Icon(b.icon, null, tint = if (b.warn) Warn else c.primary, modifier = Modifier.size(22.dp)) }
                         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) { Text(b.title, color = c.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium); Text(b.sub, color = c.onSurfaceVariant, fontSize = 13.sp) }
                         Icon(Ic.Chevron, null, tint = c.onSurfaceVariant, modifier = Modifier.rotate(if (on) 90f else 0f))
                     }
@@ -172,13 +176,14 @@ private fun ModelBlock(s: Settings) {
 }
 @Composable
 private fun MapBlock(s: Settings) {
-    var size by remember { mutableStateOf(-1L) }; LaunchedEffect(Tiles.version / 20) { size = withContext(Dispatchers.IO) { runCatching { Tiles.size() }.getOrDefault(0) } }
+    val ctx = LocalContext.current; var size by remember { mutableStateOf(-1L) }; LaunchedEffect(Tiles.version / 20) { size = withContext(Dispatchers.IO) { runCatching { Tiles.size() }.getOrDefault(0) } }
     Pick(t("Bildqualität", "Image quality"), listOf("low" to t("Sparsam", "Low"), "high" to t("Hoch", "High"), "max" to t("Höchste", "Highest")), s.quality) { v -> set { it.copy(quality = v) } }
     Switch(t("Mobil sparsamer laden", "Save mobile data"), t("Volle Schärfe nur im WLAN", "Full sharpness on Wi-Fi only"), s.hdWifi) { v -> set { it.copy(hdWifi = v) } }
     Pick(t("Tempo beim Abspielen", "Playback speed"), listOf("slow" to t("Langsam", "Slow"), "normal" to "Normal", "fast" to t("Schnell", "Fast")), s.mapSpeed) { v -> set { it.copy(mapSpeed = v) } }
-    if (size > 0) Link(t("Kartenspeicher leeren (${size / 1048576} MB)", "Clear map cache (${size / 1048576} MB)"), Ic.Trash) { thread { Tiles.clear(); size = 0 } }
+    if (size > 0) Link(t("Kartenspeicher leeren (${size / 1048576} MB)", "Clear map cache (${size / 1048576} MB)"), Ic.Trash) { thread { Tiles.clear(); Pocket.dropRadar(ctx); size = 0 } }
+    TripPart(s)
 }
-private fun notesText(s: Settings) = listOfNotNull(if (s.notifyWarn) t("Unwetter", "Severe weather") else null, if (s.notifyRain || s.notifyShower) t("Regen", "Rain") else null, if (s.notifyMorning) t("Morgens", "Morning") else null, if (s.notifyStorm) t("Stürme", "Storms") else null, if (s.notifyFlash) t("Blitze", "Lightning") else null, if (s.notifyAurora) t("Polarlicht", "Aurora") else null, if (s.notifyGolden) t("Goldene Stunde", "Golden hour") else null, if (s.notifyFrost) t("Frost", "Frost") else null, if (s.notifyHeat) t("Hitze", "Heat") else null, if (s.notifyPollen) t("Pollen", "Pollen") else null).joinToString(", ").ifEmpty { t("Alles aus", "All off") }
+private fun notesText(s: Settings) = listOfNotNull(if (s.notifyWarn) t("Unwetter", "Severe weather") else null, if (s.notifyRain || s.notifyShower) t("Regen", "Rain") else null, if (s.notifyMorning) t("Morgens", "Morning") else null, if (s.notifyStorm) t("Stürme", "Storms") else null, if (s.notifyFlash) t("Blitze", "Lightning") else null, if (s.notifyAurora) t("Polarlicht", "Aurora") else null, if (s.night) t("Nachtruhe", "Quiet hours") else null, if (s.notifyGolden) t("Goldene Stunde", "Golden hour") else null, if (s.notifyFrost) t("Frost", "Frost") else null, if (s.notifyHeat) t("Hitze", "Heat") else null, if (s.notifyPollen) t("Pollen", "Pollen") else null).joinToString(", ").ifEmpty { t("Alles aus", "All off") }
 @Composable
 private fun NotesBlock(s: Settings) {
     val ctx = LocalContext.current; var tick by remember { mutableIntStateOf(0) }
@@ -201,8 +206,63 @@ private fun NotesBlock(s: Settings) {
     Switch(t("Blitze in der Nähe", "Lightning nearby"), t("Näher als 40 km, vom Blitzsensor des Wettersatelliten; Europa, Afrika, Nahost", "Closer than 40 km, from the weather satellite's lightning sensor; Europe, Africa, Middle East"), s.notifyFlash) { v -> save { it.copy(notifyFlash = v) } }
     Switch(t("Polarlicht möglich", "Aurora possible"), t("Wenn es am gewählten Ort dunkel genug und der Himmel nicht zu bewölkt ist", "When it's dark enough at the selected place and not too cloudy"), s.notifyAurora) { v -> save { it.copy(notifyAurora = v) } }
     Switch(t("Goldene Stunde", "Golden hour"), t("Kurz vor dem Abendlicht, wenn der Himmel mitspielt", "Shortly before the evening light when the sky plays along"), s.notifyGolden) { v -> save { it.copy(notifyGolden = v) } }
+    NightPart(s) { f -> save(f) }
     Hint(t("Android sammelt Hintergrundarbeit, Hinweise können sich verspäten. Verlass dich bei Gefahr nicht allein auf die App.", "Android batches background work, so notices can be late. Don't rely on the app alone when in danger."))
 }
+private fun hourName(h: Int) = if (Hours.full) t("$h Uhr", "$h:00") else Hours.short(h)
+/** Farbiger Punkt mit zwei Zeilen: so steht es gerade. */
+@Composable
+private fun Now(good: Boolean?, title: String, sub: String) = Row(verticalAlignment = Alignment.CenterVertically) { val c = MaterialTheme.colorScheme
+    Box(Modifier.size(12.dp).clip(CircleShape).background(when (good) { true -> Good; false -> Warn; null -> c.onSurfaceVariant })); Column(Modifier.padding(start = 12.dp)) { Text(title, color = c.onSurface, fontSize = 15.sp); Text(sub, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp) } }
+/** Beschriftung unter einem Zeitstreifen, gleichmäßig verteilt. */
+@Composable
+private fun Axis(vararg names: String) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for (n in names) Text(n, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp) }
+
+@Composable
+private fun NightPart(s: Settings, save: ((Settings) -> Settings) -> Unit) { val c = MaterialTheme.colorScheme
+    Switch(t("Nachtruhe", "Quiet hours"), t("Nachts kommen nur Unwetter- und Sturmwarnungen. Zum Aufstehen ist alles frisch.", "At night only severe weather and storm warnings come through. Everything is fresh when you get up."), s.night) { v -> save { it.copy(night = v) } }
+    if (!s.night) return
+    // Von Mittag bis Mittag, die Nacht in einem Stück
+    Row(Modifier.fillMaxWidth().height(16.dp).clearAndSetSemantics { }, Arrangement.spacedBy(2.dp)) { for (i in 0..23) { val h = (12 + i) % 24; Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(if (s.asleep(h * 60)) c.primary else if (h == s.nightTo) Color(0xFFF0C25A) else c.primaryContainer)) } }
+    Axis(Hours.text(720), Hours.text(1080), Hours.text(0), Hours.text(360), Hours.text(720))
+    Pick(t("Von", "From"), Settings.NIGHT_FROM.map { "$it" to hourName(it) }, "${s.nightFrom}") { v -> save { it.copy(nightFrom = v.toInt()) } }
+    Pick(t("Bis", "Until"), Settings.NIGHT_TO.map { "$it" to hourName(it) }, "${s.nightTo}") { v -> save { it.copy(nightTo = v.toInt()) } }
+    // Nur anbieten, was überhaupt eingeschaltet ist
+    val can = listOfNotNull(if (s.notifyRain || s.notifyShower) "rain" to t("Regen", "Rain") else null, if (s.notifyFlash) "flash" to t("Blitze", "Lightning") else null, if (s.notifyAurora) "aurora" to t("Polarlicht", "Aurora") else null)
+    if (can.isNotEmpty()) Checks(t("Trotzdem melden", "Still notify"), can, { it in s.nightKeep }) { k, v -> save { it.copy(nightKeep = if (v) it.nightKeep + k else it.nightKeep - k) } }
+}
+
+@Composable
+private fun RunsBlock(r: Runs.State) { val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; val now = nowSec()
+    fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
+    Now(if (r.bad) false else if (r.known) true else null, if (r.last > 0) t("Zuletzt nachgesehen: ${at(r.last)}", "Last check: ${at(r.last)}") else t("Noch kein Lauf im Hintergrund", "No background run yet"), r.note)
+    val late = r.slots.count { it == Runs.Slot.LATE }; val sleep = r.slots.any { it == Runs.Slot.SLEEP }
+    val sum = (if (r.count == 1) t("1 Lauf", "1 run") else t("${r.count} Läufe", "${r.count} runs")) + t(" in den letzten 24 Stunden", " in the last 24 hours") + if (late > 0) t(", tagsüber ${Units(Store.settings.value).plain(late / 2.0, if (late % 2 == 0) 0 else 1)} Stunden zu spät", ", ${Units(Store.settings.value).plain(late / 2.0, if (late % 2 == 0) 0 else 1)} hours late by day") else ""
+    if (r.slots.any { it != Runs.Slot.NONE }) {
+        Row(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = sum }, Arrangement.spacedBy(2.dp), Alignment.Bottom) { for (x in r.slots) Box(Modifier.weight(1f).height(if (x == Runs.Slot.OK) 34.dp else if (x == Runs.Slot.NONE) 3.dp else 8.dp).clip(RoundedCornerShape(2.dp)).background(when (x) { Runs.Slot.OK -> c.primary; Runs.Slot.LATE -> Warn; Runs.Slot.SLEEP -> c.primary.copy(alpha = .45f); Runs.Slot.NONE -> c.outlineVariant })) }
+        Axis(*(4 downTo 1).map { at(now - it * 21600L).substringAfter(' ') }.toTypedArray(), t("Jetzt", "Now"))
+        Hint(sum + "." + if (sleep) t(" Nachts schläft ein ruhendes Handy tief, dann kommen Läufe gebündelt.", " At night a resting phone sleeps deeply and runs come bundled.") else "")
+    }
+    for (x in r.rows) Row(Modifier.fillMaxWidth()) { Text(x.name, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(x.value, color = if (x.bad) Warn else c.onSurfaceVariant, fontSize = 15.sp, fontWeight = if (x.bad) FontWeight.SemiBold else null) }
+    val cause = r.cause ?: return
+    GimboButton(when (cause) { Runs.Cause.NOTES -> t("Benachrichtigungen erlauben", "Allow notifications"); Runs.Cause.DATA -> t("Vom Datensparen ausnehmen", "Exempt from data saver"); Runs.Cause.SAVER -> t("Energiesparmodus öffnen", "Open battery saver"); else -> t("Akku-Einstellungen öffnen", "Open battery settings") }, Modifier.fillMaxWidth()) { Runs.open(ctx, cause) }
+    if (cause == Runs.Cause.BATTERY) Hint(t("Dort „Akku“ wählen und auf „Nicht eingeschränkt“ stellen.", "Choose “Battery” there and set it to “Unrestricted”."))
+    if (cause == Runs.Cause.UNKNOWN) Hint(t("Android nennt keinen Grund. War das Handy lange ohne Netz? Sonst dort „Akku“ auf „Nicht eingeschränkt“ stellen; manche Hersteller haben zusätzlich eigene Akku-Sperren.", "Android gives no reason. Was the phone offline for long? Otherwise set “Battery” to “Unrestricted” there; some manufacturers add battery limits of their own."))
+}
+
+@Composable
+private fun TripPart(s: Settings) { val ctx = LocalContext.current; val u = Units(s); val p = Store.places.value.getOrNull(Store.current.value); var note by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Pocket.init(ctx) } }
+    fun load(radar: Boolean) { if (p != null && Pocket.busy == null) { note = null; thread { note = Pocket.load(ctx, p, radar) } } }
+    Switch(t("Karte für unterwegs", "Map for on the go"), t("Lädt jeden Morgen im WLAN Regen, Wind, Temperatur und Luftdruck für 48 Stunden rund um den gewählten Ort", "Every morning on Wi-Fi, loads rain, wind, temperature and pressure for 48 hours around the selected place"), s.trip) { v -> set { it.copy(trip = v) }; Jobs.schedule(ctx); if (v) { if (p != null && Pocket.pack?.of(p) != true) load(false) } else thread { Pocket.clear(ctx) } }
+    if (!s.trip) return
+    val k = Pocket.pack; val busy = Pocket.busy; val now = nowSec(); fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
+    if (k != null) Now(now < k.until, "${k.name}, ${Pocket.area(u)}", if (now < k.until) t("Stand ${at(k.at)}, reicht bis ${at(k.until)}", "From ${at(k.at)}, lasts until ${at(k.until)}") + (if (k.radarAt > 0 && now - k.radarAt < Pocket.RADAR) t(". Radar von ${at(k.radarAt)}", ". Radar from ${at(k.radarAt)}") else "") else t("Abgelaufen", "Expired"))
+    note?.let { Hint(it) }
+    if (p != null) GimboButton(if (busy != null) t("Lädt … ${(busy * 100).roundToInt()} %", "Loading … ${(busy * 100).roundToInt()}%") else t("${p.name} jetzt mit Radar laden (rund 4 MB)", "Load ${p.name} with radar now (about 4 MB)"), Modifier.fillMaxWidth(), primary = false) { load(true) }
+    Hint(t("Radar gilt nur etwa zwei Stunden, danach zeigt die Karte die Vorhersage.", "Radar is only good for about two hours, after that the map shows the forecast."))
+}
+
 @Composable
 private fun WidgetBlock(s: Settings) {
     val ctx = LocalContext.current; val m = AppWidgetManager.getInstance(ctx); var tick by remember { mutableIntStateOf(0) }; androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }

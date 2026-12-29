@@ -75,17 +75,33 @@ data class Settings(
     val hide: List<String> = emptyList(),
     val updates: String = "notify",
     val backupUri: String = "",
+    /** Nachtruhe: von [nightFrom] bis [nightTo] Uhr nur Unwetter und was in [nightKeep] steht. */
+    val night: Boolean = false,
+    val nightFrom: Int = 22,
+    val nightTo: Int = 6,
+    val nightKeep: List<String> = listOf("aurora"),
+    /** Kartenvorhersage jeden Morgen im WLAN für unterwegs laden. */
+    val trip: Boolean = false,
 ) {
+    /** Die Hinweise, die nachts übrig bleiben. */
+    fun night() = copy(notifyRain = notifyRain && "rain" in nightKeep, notifyShower = notifyShower && "rain" in nightKeep, notifyFlash = notifyFlash && "flash" in nightKeep, notifyAurora = notifyAurora && "aurora" in nightKeep,
+        notifyMorning = false, notifyGolden = false, notifyFrost = false, notifyHeat = false, notifyPollen = false)
+    fun alerts() = notifyFlash || notifyAurora || notifyGolden || notifyWarn || notifyRain || notifyMorning || notifyStorm || notifyShower || notifyFrost || notifyHeat || notifyPollen
+    /** Ist zur Minute [m] des Tages Nachtruhe? Sie endet um [early] Minuten früher, damit zum Aufstehen alles geladen ist. */
+    fun asleep(m: Int, early: Int = 0): Boolean { if (!night) return false; val a = nightFrom * 60; val b = nightTo * 60 - early; return if (a > b) m >= a || m < b else m in a until b }
+
     fun json(): JSONObject = JSONObject().put("theme", theme).put("style", style).put("motion", motion).put("photo", photo).put("temp", temp).put("wind", wind)
         .put("rain", rain).put("pressure", pressure).put("model", model).put("quality", quality).put("hdWifi", hdWifi).put("mapSpeed", mapSpeed)
         .put("mapLayers", JSONArray(mapLayers)).put("every", every).put("notifyWarn", notifyWarn).put("warnLevel", warnLevel).put("notifyRain", notifyRain)
         .put("notifyMorning", notifyMorning).put("morningHour", morningHour).put("notifyStorm", notifyStorm).put("notifyFlash", notifyFlash).put("notifyAurora", notifyAurora).put("notifyGolden", notifyGolden).put("notifyFrost", notifyFrost).put("notifyHeat", notifyHeat).put("notifyPollen", notifyPollen).put("pollen", JSONArray(pollen)).put("notifyShower", notifyShower).put("paperArc", paperArc).put("hide", JSONArray(hide)).put("updates", updates).put("backupUri", backupUri)
+        .put("night", night).put("nightFrom", nightFrom).put("nightTo", nightTo).put("nightKeep", JSONArray(nightKeep)).put("trip", trip)
 
     companion object {
         val STYLES = listOf("sonder", "cards", "map")
         val MODELS = listOf("auto", "geosphere_seamless", "icon_seamless", "ecmwf_ifs025", "metno_seamless", "gfs_seamless")
         val LAYERS = listOf("radar", "sat", "photo", "flash", "wind", "temp", "press")
         val CARDS = listOf("advice", "slots", "compare", "mountain", "aurora", "models", "air", "water")
+        val NIGHT_FROM = listOf(21, 22, 23, 0); val NIGHT_TO = listOf(5, 6, 7, 8); val NIGHT_KEEP = listOf("rain", "flash", "aurora")
         val POLLEN = listOf("alder", "birch", "grass", "mugwort", "olive", "ragweed")
 
         /** Unbekannte oder kaputte Werte fallen auf den Standard zurück (fremde oder alte Sicherung). */
@@ -105,6 +121,7 @@ data class Settings(
                 o.optBoolean("notifyFrost"), o.optBoolean("notifyHeat"), o.optBoolean("notifyPollen"), o.optJSONArray("pollen")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in POLLEN }.distinct() } ?: emptyList(), o.optBoolean("notifyShower"), o.optBoolean("paperArc"),
                 o.optJSONArray("hide")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in CARDS }.distinct() } ?: emptyList(),
                 s("updates", d.updates, listOf("auto", "notify", "off")), o.optString("backupUri", ""),
+                o.optBoolean("night"), n("nightFrom", d.nightFrom, NIGHT_FROM), n("nightTo", d.nightTo, NIGHT_TO), o.optJSONArray("nightKeep")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in NIGHT_KEEP }.distinct() } ?: d.nightKeep, o.optBoolean("trip"),
             )
         }
     }

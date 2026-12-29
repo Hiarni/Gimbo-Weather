@@ -53,6 +53,11 @@ private val Dark = darkColorScheme(
 
 /** Gedämpfte Akzentfarbe des aktuellen Designs (Schalter, Werte, Symbole). */
 val Accent: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val dark: Boolean @Composable get() = MaterialTheme.colorScheme.background == Dark.background
+/** Zustände: in Ordnung, Achtung und die Fläche hinter einem Achtung-Symbol. */
+val Good: Color @Composable get() = if (dark) Color(0xFF7FD3A2) else Color(0xFF2F8F5B)
+val Warn: Color @Composable get() = if (dark) Color(0xFFF2B36B) else Color(0xFFB45A0F)
+val WarnBack: Color @Composable get() = if (dark) Color(0xFF3A2C1C) else Color(0xFFFBEEDD)
 
 @Composable
 fun isDark(): Boolean = when (Store.settings.value.theme) {

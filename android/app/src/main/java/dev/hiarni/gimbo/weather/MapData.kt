@@ -35,6 +35,7 @@ object Atlas {
 /** Modellwerte auf einem Gitter, gleichmäßig in Mercator, damit sie ohne Verzerrung auf der Karte liegen. */
 class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val times: List<Long>, val fields: Map<String, Array<FloatArray>>) {
     fun covers(l: Double, t: Double, r: Double, b: Double) = l >= x0 - 1e-9 && r <= x1 + 1e-9 && t >= maxOf(y0, 0.0) - 1e-9 && b <= minOf(y1, 1.0) + 1e-9
+    fun has(x: Double, y: Double) = y in y0..y1 && x - Math.round(x - (x0 + x1) / 2) in x0..x1
     fun index(time: Long) = times.indices.minByOrNull { kotlin.math.abs(times[it] - time) } ?: 0
     fun sample(f: FloatArray, at: Double, y: Double): Float {
         val x = at - Math.round(at - (x0 + x1) / 2) // über die Datumsgrenze hinweg dieselbe Welt
@@ -43,6 +44,13 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
         fun g(p: Int, q: Int) = f[q * N + p]
         return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v
     }
+
+    class Point(val temp: Double, val rain: Double, val press: Double, val wind: Double, val dir: Double)
+    /** Werte an einer Stelle zur vollen Stunde; außerhalb des Gitters null. */
+    fun at(lat: Double, lon: Double, time: Long): Point? { val y = Mercator.y(lat); val x = Mercator.x(lon).let { it - Math.round(it - (x0 + x1) / 2) }; if (x !in x0..x1 || y !in y0..y1) return null
+        val i = times.indexOfLast { it <= time }.coerceAtLeast(0); fun v(k: String): Double { return sample(fields.getValue(k)[i], x, y).toDouble() }; val u = v("u"); val w = v("v")
+        // u nach Osten, v nach Süden; genannt wird die Richtung, aus der es weht
+        return Point(v("temp"), v("rain").coerceAtLeast(.0), v("press"), kotlin.math.hypot(u, w), (Math.toDegrees(kotlin.math.atan2(-u, w)) + 360) % 360) }
 
     /** Feiner und glatt (Catmull-Rom), [M] × [M] Werte. */
     fun smooth(f: FloatArray): FloatArray {
@@ -116,10 +124,11 @@ object Radar {
     fun ahead(l: List<Frame>, at: Int): List<TileSource> { val i = at.coerceIn(0, maxOf(0, l.size - 1)); return (l.drop(i + 1) + l.take(i)).mapNotNull { it.source } }
 
     fun dwdCovers(lat: Double, lon: Double) = lat in 46.2..55.5 && lon in 3.5..15.6
-    fun timeline(past: List<Frame>, now: Long, dwd: Boolean): List<Frame> {
+    /** [ref]: Zeit, zu der die Bilder der Radarvorhersage geladen wurden oder werden. */
+    fun timeline(past: List<Frame>, now: Long, dwd: Boolean, ref: Long = now): List<Frame> {
         val last = past.lastOrNull()?.time ?: (now / 600 * 600) // der DWD kennt nur volle zehn Minuten
-        val near = if (dwd) (1..11).map { last + it * 600L }.filter { it > now - 600 && it < now + 6600 }.map { Frame(it, Sources.dwd(it, now), "DWD") } else emptyList()
-        val from = near.lastOrNull()?.time ?: maxOf(last, now)
-        return past + near + (1..47).map { now / 3600 * 3600 + it * 3600L }.filter { it > from }.map { Frame(it, null, t("Modell", "Model")) }
+        val near = if (dwd) (1..11).map { last + it * 600L }.filter { it > now - 600 && it < ref + 6600 }.map { Frame(it, Sources.dwd(it, ref), "DWD") } else emptyList()
+        val from = near.lastOrNull()?.time ?: if (past.isEmpty()) now - 3600 else maxOf(last, now) // ohne jedes Bild beginnt die Leiste mit der laufenden Stunde
+        return past + near + (0..47).map { now / 3600 * 3600 + it * 3600L }.filter { it > from }.map { Frame(it, null, t("Modell", "Model")) }
     }
 }

@@ -25,11 +25,11 @@ import java.time.LocalTime
 /** Regelmäßiges Auffrischen: Wetter, Widgets, Hinweise, Sicherung und Update-Prüfung. Android bündelt die Läufe. */
 class Jobs : JobService() {
     private val stops = java.util.concurrent.ConcurrentHashMap<Int, Boolean>() // je Aufgabe, beide können zugleich laufen
-    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { runCatching { if (id == ONCE) widgets(applicationContext) { stops.containsKey(id) } else if (id == DAY) day(applicationContext) else work(applicationContext) { stops.containsKey(id) } }; jobFinished(p, false) }.start(); return true }
+    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { val c = applicationContext; runCatching { if (id == ONCE) widgets(c) { stops.containsKey(id) } else if (id == DAY) day(c) else { try { work(c) { stops.containsKey(id) } } finally { if (!stops.containsKey(id)) Runs.ran(c, minutes(c)); schedule(c) } } }; jobFinished(p, false) }.start(); return true }
     override fun onStopJob(p: JobParameters): Boolean { stops[p.jobId] = true; return false }
 
     companion object {
-        private const val ID = 1; private const val ONCE = 2; private const val DAY = 3
+        private const val ID = 1; private const val ONCE = 2; private const val DAY = 3; private const val DAWN = 4
         /** Kurz nach Mitternacht stellen alle Widgets auf den neuen Tag um, ohne Netz. */
         fun midnight(c: Context) { val js = c.getSystemService(JobScheduler::class.java); if (Widgets.placed(c).isEmpty()) { js.cancel(DAY); return }
             val wait = untilTomorrow(java.time.ZonedDateTime.now()); js.schedule(JobInfo.Builder(DAY, ComponentName(c, Jobs::class.java)).setMinimumLatency(wait).setOverrideDeadline(wait + 300_000).setPersisted(true).build()) }
@@ -54,30 +54,54 @@ class Jobs : JobService() {
 
         fun schedule(c: Context) {
             val s = Store.settings.value; val js = c.getSystemService(JobScheduler::class.java)
-            val alerts = s.notifyFlash || s.notifyAurora || s.notifyGolden || s.notifyWarn || s.notifyRain || s.notifyMorning || s.notifyStorm || s.notifyShower || s.notifyFrost || s.notifyHeat || s.notifyPollen
-            midnight(c)
-            if (Store.places.value.isEmpty() || (!alerts && s.updates == "off" && s.backupUri.isEmpty() && Widgets.placed(c).isEmpty())) { js.cancel(ID); return }
-            val min = if (s.notifyRain || s.notifyFlash || s.notifyShower) 15 else if (s.notifyMorning || s.notifyGolden || s.notifyFrost || s.notifyHeat || s.notifyPollen) minOf(s.every, 60) else s.every; val every = min * 60_000L
+            midnight(c); val min = minutes(c); val every = min * 60_000L
+            if (min == 0) { js.cancel(ID); js.cancel(DAWN); Runs.plan(0); return }
+            dawn(c, s, js)
             // Unverändert: laufenden Takt nicht neu beginnen, sonst rückt der nächste Lauf bei jedem Öffnen weiter
             if (js.getPendingJob(ID)?.intervalMillis == every) return
             // Nur in der zweiten Hälfte des Takts: sonst liefe die Aufgabe gleich beim Anmelden, mitten im Start der App
-            js.schedule(JobInfo.Builder(ID, ComponentName(c, Jobs::class.java)).setPeriodic(every, every / 2).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build())
+            js.schedule(JobInfo.Builder(ID, ComponentName(c, Jobs::class.java)).setPeriodic(every, every / 2).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build()); Runs.plan(min)
+        }
+
+        private fun minute() = LocalTime.now().let { it.hour * 60 + it.minute }
+        /** Minuten zwischen zwei Läufen, 0: nichts zu tun. */
+        private fun minutes(c: Context): Int { val s = Store.settings.value; return if (Store.places.value.isEmpty()) 0 else takt(s, Widgets.placed(c).isNotEmpty(), s.asleep(minute(), EARLY)) }
+        internal fun takt(s: Settings, widgets: Boolean, night: Boolean): Int = when {
+            !s.alerts() && s.updates == "off" && s.backupUri.isEmpty() && !s.trip && !widgets -> 0
+            night -> s.night().let { n -> if (n.notifyRain || n.notifyFlash || n.notifyShower) 15 else if (n.notifyAurora) 60 else if (n.notifyWarn) maxOf(s.every, 30) else 180 }
+            s.notifyRain || s.notifyFlash || s.notifyShower -> 15
+            s.notifyMorning || s.notifyGolden || s.notifyFrost || s.notifyHeat || s.notifyPollen -> minOf(s.every, 60)
+            else -> s.every
+        }
+        /** So viele Minuten vor dem Ende der Nachtruhe wird wieder geladen. */
+        private const val EARLY = 30
+        /** Lauf kurz vor dem Aufstehen: lädt alles frisch und stellt den Takt auf Tag. */
+        private fun dawn(c: Context, s: Settings, js: JobScheduler) { if (!s.night) { js.cancel(DAWN); return }
+            js.schedule(JobInfo.Builder(DAWN, ComponentName(c, Jobs::class.java)).setMinimumLatency(untilDawn(java.time.ZonedDateTime.now(), s.nightTo)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build()) }
+        internal fun untilDawn(now: java.time.ZonedDateTime, to: Int): Long {
+            fun at(d: LocalDate) = d.atTime(to, 0).atZone(now.zone).minusMinutes(EARLY - 5L)
+            val a = at(now.toLocalDate())
+            return java.time.Duration.between(now, if (a.isAfter(now)) a else at(now.toLocalDate().plusDays(1))).toMillis()
         }
 
         internal fun work(c: Context, stop: () -> Boolean) {
-            Store.init(c); Draw.init(c); val s = Store.settings.value; if (s.notifyAurora) Store.loadKp()
-            val (used, rest) = split(Store.places.value, Store.places.value.getOrNull(Store.current.value), Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) })
+            Store.init(c); Draw.init(c); val all = Store.settings.value; val time = minute()
+            // Nachtruhe: gemeldet wird bis zum Ende nur das Erlaubte, geladen wird schon kurz davor wieder alles
+            val s = if (all.asleep(time)) all.night() else all; val quiet = all.asleep(time, EARLY); val keep = s.notifyRain || s.notifyShower || s.notifyFlash || s.notifyAurora
+            if (s.notifyAurora) Store.loadKp(); if (all.notifyShower && !s.notifyShower) Shower.clear(c)
+            val (used, rest) = split(Store.places.value, Store.places.value.getOrNull(Store.current.value).takeIf { !quiet || keep }, if (quiet) emptyList() else Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) })
             val now = nowSec(); val pr = Store.prefs; val main = Store.places.value.getOrNull(Store.current.value); fun due(k: String, min: Int) = now - pr.getLong(k, 0) !in 0 until min * 60 - 300
             for (p in used) { if (stop()) return; Store.load(p, young = young(s, (Store.reports[p.id] ?: Store.cached(p))?.forecast, p == main, now))?.let { runCatching { Notes.check(c, p, it, s) } } }
             // Die anderen Orte: alle sechs Stunden ein Stand für unterwegs ohne Netz, dazwischen nur Warnungen
-            for (p in rest.take(8)) { if (stop()) return; Store.load(p, young = 6 * 3600) }
+            if (!quiet) for (p in rest.take(8)) { if (stop()) return; Store.load(p, young = 6 * 3600) }
             if (s.notifyWarn && due("warnAt", minOf(s.every, 60))) { for (p in rest) { if (stop()) return; runCatching { Notes.warn(c, p, Store.reports[p.id]?.takeIf { it.of(p) && nowSec() - it.warned in 0 until 600 }?.warnings ?: Net.warnings(p), s) { x -> Store.cached(p)?.forecast?.off(x) ?: (java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000) } } }; pr.edit().putLong("warnAt", now).apply() }
             // Das Radarbild lädt Kacheln: nur im eingestellten Takt, auch wenn Regenhinweise öfter nachsehen
-            val radar = due("radarAt", s.every); if (radar) pr.edit().putLong("radarAt", now).apply()
+            val radar = !quiet && due("radarAt", s.every); if (radar) pr.edit().putLong("radarAt", now).apply()
             Widgets.placed(c).forEach { (id, k) -> if (stop()) return; if (k != WidgetKind.RADAR || radar) runCatching { Widgets.update(c, id, k) } }
             val today = LocalDate.now().toString()
             if (s.notifyStorm && pr.getString("stormDay", "") != today + LocalTime.now().hour / 6) runCatching { Notes.storms(c); pr.edit().putString("stormDay", today + LocalTime.now().hour / 6).apply() }
-            if (stop()) return
+            if (stop() || quiet) return
+            if (s.trip) runCatching { Pocket.auto(c) }
             if (s.backupUri.isNotEmpty() && pr.getString("backupDay", "") != today && Store.backupToFolder()) pr.edit().putString("backupDay", today).apply()
             if (s.updates != "off" && pr.getString("updateDay", "") != today) {
                 Updater.check(c); val info = Updater.infoOf(Updater.state)

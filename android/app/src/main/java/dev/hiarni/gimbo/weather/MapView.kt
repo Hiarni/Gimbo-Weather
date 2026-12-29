@@ -77,6 +77,7 @@ private class Wind {
         for (i in 0 until n) {
             if (++age[i] > 90) { val x = m.mx((Math.random() * m.w).toFloat()).toFloat(); val y = m.my((Math.random() * m.h).toFloat()).toFloat(); px[i].fill(x); py[i].fill(y); age[i] = (Math.random() * 45).toInt(); continue }
             val x = px[i][prev]; val y = py[i][prev]
+            if (!g.has(x.toDouble(), y.toDouble())) { py[i].fill(-9f); continue } // außerhalb der Daten: aus dem Bild, bis er neu beginnt
             px[i][head] = x + g.sample(u, x.toDouble(), y.toDouble()) * k; py[i][head] = y + g.sample(v, x.toDouble(), y.toDouble()) * k
         }
     }

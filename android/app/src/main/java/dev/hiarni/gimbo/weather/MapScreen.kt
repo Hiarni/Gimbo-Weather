@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Pause
@@ -77,16 +79,19 @@ fun MapScreen(bottom: Dp) {
     fun toggle(k: String, v: Boolean) { if (k == "radar" || k == "sat" || k == "photo") { time = 0; play = false }; Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { if (it == k) v else it in x.mapLayers && !(v && k == "sat" && it == "photo") && !(v && k == "photo" && it == "sat") }) } }
 
     var now by remember { mutableLongStateOf(nowSec()) }
-    var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; val life = LocalLifecycleOwner.current.lifecycle
+    var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; var online by remember { mutableStateOf(true) }; val ctx = androidx.compose.ui.platform.LocalContext.current; val life = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec()
-        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
-        delay(60_000) } } }
+        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; online = x != null || Pocket.online(ctx); if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx) }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
+        delay(if (offline) 10_000 else 60_000) } } }
     val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
     // Satellit allein: die Zeitleiste zeigt die Wolken der letzten Stunden
-    val film = !radarOn && !gridOn && "sat" in on
+    // Ohne Netz: was für unterwegs gespeichert ist. Das Radar daraus nur zwei Stunden lang, danach zeigt die Karte die Vorhersage
+    val trip = Pocket.pack?.takeIf { offline && !online && now < it.until }; val shots = trip?.takeIf { it.radarAt > 0 && now - it.radarAt in 0 until Pocket.RADAR }
+    val film = trip == null && !radarOn && !gridOn && "sat" in on
     val lag by remember { derivedStateOf { val h = if (m.w > 0) (m.w / m.world / 2).coerceAtMost(.5) else .0; listOf(-h, .0, h).maxOf { Sources.filmLag((Mercator.lon(m.x + it) + 540) % 360 - 180) } } }
-    val frames = remember(past, now / 600, dwd, radarOn, film, lag) { if (film) Sources.filmTimes(lag, now).map { Frame(it, Sources.film(it), t("Wolken der letzten sechs Stunden", "Clouds of the last six hours")) } else if (radarOn) Radar.timeline(past, now, dwd) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
+    val frames = remember(past, now / 600, dwd, radarOn, film, lag, trip) { if (film) Sources.filmTimes(lag, now).map { Frame(it, Sources.film(it), t("Wolken der letzten sechs Stunden", "Clouds of the last six hours")) } else if (radarOn && shots != null) Radar.timeline(shots.past, now, shots.dwd, shots.radarAt).map { f -> Frame(f.time, f.source?.only(Pocket.RAIN), f.origin) }
+        else if (radarOn) Radar.timeline(if (trip != null) past.filter { now - it.time < Pocket.RADAR } else past, now, dwd && trip == null) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
     val nowIndex = frames.indexOfLast { it.time <= now }.coerceAtLeast(0)
     val i = if (time == 0L || frames.isEmpty()) nowIndex else frames.indices.minBy { kotlin.math.abs(frames[it].time - time) }
     val frame = frames.getOrNull(i)
@@ -108,14 +113,17 @@ fun MapScreen(bottom: Dp) {
         val rw = (hw * 1.45).coerceAtMost(.5)
         while (true) { life.seen(); gridBusy = true
             val x = try { withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() } } finally { gridBusy = false }
-            gridBad = x == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); break }
+            val kept = if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
+            if (kept != null && (grid == null || MapMemory.gridAt <= kept.at || nowSec() - MapMemory.gridAt > 6 * 3600)) { grid = kept.grid; MapMemory.grid = kept.grid; MapMemory.gridAt = kept.at }
+            gridBad = x == null && kept == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); break }
             delay(30_000) }
     }
     var spot by remember { mutableStateOf<Spot?>(null) }
     LaunchedEffect(spot?.lat, spot?.lon) { val q = spot ?: return@LaunchedEffect; if (q.now != null) return@LaunchedEffect
         val r = withContext(Dispatchers.IO) { runCatching { Net.point(q.lat, q.lon) }.getOrNull() }; if (spot === q) spot = Spot(q.lat, q.lon, r, r == null) }
 
-    val sat = remember(now / 600) { Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
+    // Ohne Netz das gespeicherte Satellitenbild, aber keine stundenalten Wolken
+    val sat = remember(now / 600, trip, shots) { if (shots != null) Sources.satellite(shots.radarAt).only(Pocket.SAT) else if (trip != null) null else Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
     val base = if ("photo" in on) listOf(photo) else if ("sat" in on) listOfNotNull(sat, frame?.source?.takeIf { film && (play || i < frames.size - 1) }) else emptyList()
     val useGrid = grid.takeIf { needGrid }
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
@@ -129,9 +137,10 @@ fun MapScreen(bottom: Dp) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
                 for ((k, name) in listOf("radar" to "Radar", "sat" to t("Satellit", "Satellite"), "photo" to t("Tagesfoto", "Day photo"), "flash" to t("Blitze", "Lightning"), "wind" to "Wind", "temp" to t("Temperatur", "Temperature"), "press" to t("Luftdruck", "Pressure"))) MapChip(name, k in on) { toggle(k, it) }
             }
-            if (offline && past.isEmpty() && radarOn) Note(t("Radar nicht erreichbar", "Radar unreachable")) else if (gridBad) Note(t("Modellwerte nicht erreichbar", "Model values unreachable")) else if (gridBusy && grid == null) Note(t("Modellwerte werden geladen …", "Loading model values …"))
+            if (trip != null) Note(t("Ohne Netz · Vorhersage von ${at(trip.at)}", "Offline · forecast from ${at(trip.at)}"), Icons.Rounded.CloudOff)
+            else if (offline && past.isEmpty() && radarOn) Note(t("Radar nicht erreichbar", "Radar unreachable")) else if (gridBad) Note(t("Modellwerte nicht erreichbar", "Model values unreachable")) else if (gridBusy && grid == null) Note(t("Modellwerte werden geladen …", "Loading model values …"))
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f)) { spot?.let { SpotCard(it, u, now) { spot = null } } }
+                Box(Modifier.weight(1f)) { spot?.let { SpotCard(it, u, trip?.let { k -> val x = frame?.time ?: now; k.grid.at(it.lat, it.lon, x)?.let { v -> v to at(x) } }, trip != null) { spot = null } } }
                 Column(Modifier.padding(start = 10.dp), Arrangement.spacedBy(8.dp)) {
                     if (place != null) MapButton(Icons.Rounded.MyLocation, t("Zu ${place.name}", "To ${place.name}")) { m.go(place.lat, place.lon, maxOf(m.z, 5.4)) }
                     if (!low) { MapButton(Icons.Rounded.Add, t("Näher", "Zoom in")) { m.zoomBy(1.8) }; MapButton(Icons.Rounded.Remove, t("Weiter weg", "Zoom out")) { m.zoomBy(1 / 1.8) } }
@@ -155,9 +164,11 @@ fun MapScreen(bottom: Dp) {
                     if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E), listOf(t("Leicht", "Light"), t("Mäßig", "Moderate"), t("Stark", "Heavy")))
                     if ("flash" in on) Text(t("Blitze um ${at(Sources.flashTime(now))}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${at(Sources.flashTime(now))}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
                     if ("temp" in on) Legend(listOf(0xFF7B4FC9, 0xFF3D6BE0, 0xFF4FC3E8, 0xFF5FCF8C, 0xFFF4D35E, 0xFFF08A3C, 0xFFD43D4F), listOf(u.temp(-30.0), u.temp(0.0), u.temp(38.0)))
-                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA", "Satellite: EUMETSAT, NASA") + if (film) "" else ", ${at(Sources.satTime(now))}" else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
+                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if (sat != null && "sat" in on) t("Satellit: EUMETSAT, NASA", "Satellite: EUMETSAT, NASA") + if (film) "" else ", ${at(Sources.satTime(shots?.radarAt ?: now))}" else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
                     if (credit.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Text(credit, color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 12.dp, top = 6.dp))
-                        if (radarOn && !gridOn && "sat" in on) Text(t("Wolkenfilm", "Cloud film"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { toggle("radar", false); time = 1; play = true }.padding(horizontal = 12.dp, vertical = 12.dp)) }
+                        if (trip == null && radarOn && !gridOn && "sat" in on) Text(t("Wolkenfilm", "Cloud film"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { toggle("radar", false); time = 1; play = true }.padding(horizontal = 12.dp, vertical = 12.dp)) }
+                    if (trip != null) Row(Modifier.padding(start = 12.dp, top = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icon(Icons.Rounded.DownloadDone, null, tint = Color(0xFF9ADBFA), modifier = Modifier.size(20.dp))
+                        Column { Text(t("Für unterwegs gespeichert", "Saved for on the go"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium); Text("${trip.name}, ${Pocket.area(u)}, " + t("bis ${at(trip.until)}", "until ${at(trip.until)}"), color = Color.White.copy(alpha = .72f), fontSize = 13.sp) } }
                 }
             }
         }
@@ -176,7 +187,8 @@ fun stamp(time: Long, now: Long, offset: Int): String {
 }
 
 @Composable
-private fun Note(text: String) = Text(text, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 14.dp).clip(CircleShape).background(MapPanel).padding(horizontal = 14.dp, vertical = 8.dp))
+private fun Note(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) = Row(Modifier.padding(horizontal = 14.dp).clip(CircleShape).background(MapPanel).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    if (icon != null) Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp)); Text(text, color = Color.White, fontSize = 13.sp) }
 
 @Composable
 private fun Legend(colors: List<Long>, labels: List<String>) = Column(Modifier.padding(start = 12.dp, top = 6.dp)) {
@@ -185,12 +197,15 @@ private fun Legend(colors: List<Long>, labels: List<String>) = Column(Modifier.p
 }
 
 @Composable
-private fun SpotCard(s: Spot, u: Units, now: Long, close: () -> Unit) {
+private fun SpotCard(s: Spot, u: Units, /** Ohne Netz: Werte aus der gespeicherten Vorhersage und deren Uhrzeit. */ kept: Pair<Grid.Point, String>?, away: Boolean, close: () -> Unit) {
     val near = remember(s.lat, s.lon) { Atlas.near(s.lat, s.lon) }; var saved by remember(s.lat, s.lon) { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp)).background(MapPanel).padding(start = 16.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Text(near?.let { t("Bei ${it.name}", "Near ${it.name}") } ?: "%.2f, %.2f".format(s.lat, s.lon), color = Color.White.copy(alpha = .8f), fontSize = 13.sp, modifier = Modifier.weight(1f)); Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = close), Alignment.Center) { Icon(Icons.Rounded.Close, t("Schließen", "Close"), tint = Color.White, modifier = Modifier.size(20.dp)) } }
         val n = s.now
-        if (n == null) Text(if (s.failed) t("Keine Verbindung", "No connection") else t("Wird geladen …", "Loading …"), color = Color.White, fontSize = 15.sp)
+        if (n == null && s.failed && kept != null) { val (v, time) = kept
+            Text(u.tempFull(v.temp) + ", " + if (v.rain < .1) t("trocken", "dry") else t("Regen ${u.rain(v.rain)}", "Rain ${u.rain(v.rain)}"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Wind ${u.wind(v.wind)} aus ${compass(v.dir)}\nLuftdruck ${u.pressure(v.press)}\nGespeicherte Vorhersage für $time", "Wind ${u.wind(v.wind)} from ${compass(v.dir)}\nPressure ${u.pressure(v.press)}\nSaved forecast for $time"), color = Color.White.copy(alpha = .85f), fontSize = 13.sp, lineHeight = 19.sp)
+        } else if (n == null) Text(if (s.failed && away) t("Außerhalb der gespeicherten Karte", "Outside the saved map") else if (s.failed) t("Keine Verbindung", "No connection") else t("Wird geladen …", "Loading …"), color = Color.White, fontSize = 15.sp)
         else {
             Text("${u.tempFull(n.temp)}, ${kindName(n.code, n.day)}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(t("Wind ${u.wind(n.wind)} aus ${compass(n.dir)}, Böen ${u.wind(n.gust)}\nLuftdruck ${u.pressure(n.pressure)}, Feuchte ${u.percent(n.humidity)}", "Wind ${u.wind(n.wind)} from ${compass(n.dir)}, gusts ${u.wind(n.gust)}\nPressure ${u.pressure(n.pressure)}, humidity ${u.percent(n.humidity)}"), color = Color.White.copy(alpha = .85f), fontSize = 13.sp, lineHeight = 19.sp)
