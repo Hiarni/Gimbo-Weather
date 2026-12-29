@@ -41,20 +41,20 @@ object Shower {
         val v = view(s, o.getString("name"), now) { stamp(it, it, off) }
         if (v == null || s.from < pr.getLong("showerOff", 0)) { m.cancel(ID); return }
         m.createNotificationChannel(NotificationChannel(CHANNEL, t("Regen-Countdown", "Rain countdown"), NotificationManager.IMPORTANCE_DEFAULT).apply { setSound(null, null); enableVibration(false) })
-        val end = v.until + if (v.coming) 90 else 0; val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val end = v.until; val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         fun tell(action: String, id: Int) = PendingIntent.getBroadcast(c, id, Intent(c, Receiver::class.java).setAction(action).putExtra("end", end).putExtra("off", s.to ?: (s.from + 6 * 3600)), flags)
         m.notify(ID, Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_note).setContentTitle(v.title).setContentText(v.text).setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(true).setWhen(v.until * 1000).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter((end - now).coerceAtLeast(1) * 1000)
             .addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) }).setDeleteIntent(tell("gone", 20_001))
             .setContentIntent(PendingIntent.getActivity(c, 10_000 + ID, Intent(c, MainActivity::class.java).setAction("note$ID").putExtra("tab", "home").putExtra("place", place), flags)).build())
-        // Ohne Aufwecken: schläft das Handy, sieht es niemand, und beim Einschalten kommt der Wechsel sofort
+        // Umgeschaltet wird, wenn die Anzeige abläuft: das ist pünktlich. Der Wecker darf zehn Minuten zu spät kommen und ist nur die Absicherung
         if (v.coming) c.getSystemService(AlarmManager::class.java).setWindow(AlarmManager.RTC, v.until * 1000 + 1000, 600_000, tell("turn", 20_002))
     }
 
     class Receiver : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) { Store.init(c)
-            if (i.action == "turn") show(c)
-            // Weggewischt: für diesen Regen Ruhe. Läuft die Zeit ab, meldet Android dasselbe.
-            else if (nowSec() < i.getLongExtra("end", 0) - 3) Store.prefs.edit().putLong("showerOff", i.getLongExtra("off", 0)).apply() }
+            // „gone“ meldet Android beim Wegwischen und beim Ablauf. Weggewischt: für diesen Regen Ruhe
+            if (i.action == "turn" || nowSec() >= i.getLongExtra("end", 0) - 3) show(c)
+            else Store.prefs.edit().putLong("showerOff", i.getLongExtra("off", 0)).apply() }
     }
 }

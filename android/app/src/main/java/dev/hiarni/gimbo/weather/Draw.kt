@@ -143,7 +143,7 @@ object Draw {
     /** Balken vom Tiefst- zum Höchstwert; [far] blass dahinter: so weit streuen die Modellläufe. */
     fun range(c: Canvas, x: Float, y: Float, w: Float, h: Float, a: Float, b: Float, look: Look, far: Pair<Float, Float>? = null) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = look.dim(.16f); c.drawRoundRect(x, y, x + w, y + h, h / 2, h / 2, p)
-        if (far != null) { p.color = look.dim(.34f); c.drawRoundRect(x + w * far.first.coerceIn(0f, 1f), y, x + w * far.second.coerceIn(0f, 1f), y + h, h / 2, h / 2, p) }
+        if (far != null) { p.color = look.dim(if ((look.ink shr 8 and 255) < 110) .24f else .34f); c.drawRoundRect(x + w * far.first.coerceIn(0f, 1f), y, x + w * far.second.coerceIn(0f, 1f), y + h, h / 2, h / 2, p) }
         p.color = -1; p.shader = LinearGradient(x, 0f, x + w, 0f, 0xFF74C8EE.toInt(), 0xFFF5D060.toInt(), Shader.TileMode.CLAMP)
         c.drawRoundRect(x + w * a, y, max(x + w * b, x + w * a + h), y + h, h / 2, h / 2, p)
     }
