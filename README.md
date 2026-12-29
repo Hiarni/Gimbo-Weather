@@ -75,7 +75,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Hinweise** | Unwetter ab gewählter Stufe, Regen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
 | **Orte** | Bis zu 30, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
-| **Einstellungen** | Darstellung, Einheiten, Wettermodell, Kartenqualität und Datenverbrauch, Sicherung von Hand und täglich |
+| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Sicherung von Hand und täglich |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
 ## Was geht, was nicht
