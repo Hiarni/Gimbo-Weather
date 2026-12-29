@@ -170,7 +170,7 @@ class WeatherTest {
         assertEquals(a.size, a.map { it.id }.distinct().size); assertNotNull(Storms.motion(m, 5)); assertNull(Storms.motion(Storm("", "", m.track.take(1), false, 0.0), 0))
     }
     @Test fun distance() { assertEquals(1034.0, Storms.km(48.21, 16.37, 48.86, 2.35), 8.0); assertEquals(20015.0, Storms.km(0.0, 0.0, 0.0, 180.0), 5.0) }
-    @Test fun changelogs_match() { val a = Changelog.parse(File("../../CHANGELOG.md").readText()); val b = Changelog.parse(File("../../CHANGELOG.en.md").readText()); assertEquals(a.map { Triple(it.version, it.points.size, it.fixes.size) }, b.map { Triple(it.version, it.points.size, it.fixes.size) }); assertEquals("0.1.0", a[0].version) }
+    @Test fun changelogs_match() { val a = Changelog.parse(File("../../CHANGELOG.md").readText()); val b = Changelog.parse(File("../../CHANGELOG.en.md").readText()); assertEquals(a.map { Triple(it.version, it.points.size, it.fixes.size) }, b.map { Triple(it.version, it.points.size, it.fixes.size) }); assertEquals(BuildConfig.VERSION_NAME, a[0].version) }
 
     @Test fun test_messages_are_no_warnings() {
         fun f(event: String, status: String) = """{"properties":{"id":"$event","event":"$event","severity":"Severe","status":"$status","onset":"2026-12-28T18:00:00-05:00","ends":"2026-12-29T18:00:00-05:00"}}"""

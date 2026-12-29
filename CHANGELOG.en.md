@@ -12,6 +12,26 @@
 
 </div>
 
+## 0.1.1
+
+- New icon and banner in the style of the Gimbo family
+- Place search also finds places by their German name when the phone uses another language, big places first
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-5.svg" alt="5 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | On the first update the app asks for permission first and then continues by itself instead of stopping |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The update check retries after a hiccup and names the reason instead of always saying "Can't reach GitHub" |
+| <picture><img src="https://img.shields.io/badge/Weather-0EA5E9?style=flat-square" alt="Weather"></picture> | If a side source doesn't respond (air, warnings, last year), the forecast still appears within seconds |
+| <picture><img src="https://img.shields.io/badge/Widgets-F59E0B?style=flat-square" alt="Widgets"></picture> | The date in the clock widget follows the phone's language even if the app uses another one |
+| <picture><img src="https://img.shields.io/badge/Map-10B981?style=flat-square" alt="Map"></picture> | After the clock is set back, radar, storms and aurora refresh on time again |
+
+</details>
+
 ## 0.1.0
 
 - Home page with a day arc over a landscape that follows time and weather; drag the arc to see later hours

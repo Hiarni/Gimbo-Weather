@@ -74,7 +74,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
 | **Notices** | Severe weather from the level you choose, rain, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
-| **Places** | Up to 30, swipe to switch, travel view to compare, approximate location only |
+| **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, swipe to switch, travel view to compare, approximate location only |
 | **Settings** | Look, units, clock format as on your phone, weather model, map quality and data use, backup by hand and daily |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
 
