@@ -33,7 +33,7 @@ object Store {
     val loading = mutableStateMapOf<String, Boolean>()
 
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
-    private val net: ExecutorService = Executors.newFixedThreadPool(4)
+    private val net: ExecutorService = Executors.newCachedThreadPool() // höchstens fünf je ladendem Ort; feste Plätze würde eine hängende Quelle allen wegnehmen
     private val locks = ConcurrentHashMap<String, Any>()
     @Volatile private var ready = false
 
@@ -137,15 +137,18 @@ object Store {
             val today = java.time.LocalDate.now(); val year = old?.year?.takeIf { it.date == today.minusYears(1).toString() }?.let { java.util.concurrent.CompletableFuture.completedFuture<Past?>(it) } ?: net.submit<Past?> { runCatching { Net.yearAgo(p, today) }.getOrNull() }
             val near = net.submit<List<Pair<Long, Double>>?> { Net.nowcast(p) }
             o.put("fc", Net.json(Net.forecastUrl(p, settings.value.model)))
-            // Luftwerte ändern sich langsam: bei einem Aussetzer bleibt der letzte Stand bis zu sechs Stunden
-            val airNow = air.get(); if (airNow != null) o.put("air", airNow).put("airAt", nowSec())
-            else if (old != null) runCatching { JSONObject(cacheFile(p).readText()) }.getOrNull()?.let { b -> if (nowSec() - b.optLong("airAt") < 6 * 3600) b.optJSONObject("air")?.let { o.put("air", it).put("airAt", b.optLong("airAt")) } }
-            // Warnung nicht ladbar: höchstens drei Stunden alten Stand weiterzeigen, danach lieber keinen
-            val warnNow = warn.get(); val warned = if (warnNow != null) nowSec() else old?.warned ?: 0
-            (warnNow ?: old?.warnings?.takeIf { stillGood(warned, nowSec()) })?.let { o.put("warn", warningsJson(it)).put("warned", warned) }
+            // Bleibt eine Nebenquelle hängen, die Vorhersage schon zeigen und den Rest nachtragen
+            val until = System.nanoTime() + 3_000_000_000L
+            if (listOf(air, warn, near, flash, year).any { f -> runCatching { f.get(maxOf(0, until - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS) }.isFailure }) {
+                val early = keep(JSONObject(o.toString()), p, old); old?.year?.takeIf { it.date == today.minusYears(1).toString() }?.let { early.put("year", yearJson(it)) }
+                synchronized(swap) { if (moved(p)) return null; if (places.value.any { it.id == p.id }) reports[p.id] = build(early) }
+            }
+            air.get()?.let { o.put("air", it).put("airAt", nowSec()) }
+            warn.get()?.let { o.put("warn", warningsJson(it)).put("warned", nowSec()) }
+            keep(o, p, old)
             near.get()?.let { o.put("near", JSONArray(it.map { (a, b) -> JSONArray().put(a).put(b) })) }
             flash.get()?.let { o.put("flash", it) }
-            year.get()?.let { o.put("year", JSONObject().put("date", it.date).put("max", it.max).put("min", it.min).put("rain", it.rain).put("code", it.code)) }
+            year.get()?.let { o.put("year", yearJson(it)) }
             val r = build(o)
             synchronized(swap) { if (moved(p)) return null
                 runCatching { cacheFile(p).writeText(o.toString()) }
@@ -158,6 +161,13 @@ object Store {
             old
         } finally { loading.remove(p.id) }
     }
+
+    private fun yearJson(y: Past) = JSONObject().put("date", y.date).put("max", y.max).put("min", y.min).put("rain", y.rain).put("code", y.code)
+    /** Füllt Lücken aus dem letzten Stand: Luftwerte bis sechs, Warnungen bis drei Stunden alt, danach lieber keine. */
+    private fun keep(o: JSONObject, p: Place, old: Report?): JSONObject { if (old == null) return o
+        if (!o.has("air")) runCatching { JSONObject(cacheFile(p).readText()) }.getOrNull()?.let { b -> if (nowSec() - b.optLong("airAt") < 6 * 3600) b.optJSONObject("air")?.let { o.put("air", it).put("airAt", b.optLong("airAt")) } }
+        if (!o.has("warn") && stillGood(old.warned, nowSec())) old.warnings?.let { o.put("warn", warningsJson(it)).put("warned", old.warned) }
+        return o }
 
     /** Alte Warnungen gelten höchstens drei Stunden weiter, gemessen an ihrem eigenen Abruf. */
     internal fun stillGood(warned: Long, now: Long) = now - warned in 0 until 3 * 3600
