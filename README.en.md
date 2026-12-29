@@ -1,0 +1,118 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Weather">
+
+# Gimbo Weather
+
+**The weather as a calm picture, with everything behind it.**
+
+Radar, satellite, lightning and storms in full resolution · nine widgets · free, no ads, account or tracking
+
+![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Weather?label=Version&color=5b6cff)
+![Android](https://img.shields.io/badge/Android-8%2B-3ddc84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
+![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
+
+[**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
+
+<sub>Android 8 or newer · phone and tablet, portrait and landscape · German and English</sub>
+
+</div>
+
+<p align="center"><img src="docs/en/handy.png" width="960" alt="Home page with day arc, map with radar and satellite, storm from above, details, travel view"></p>
+
+## Highlights
+
+- **One arc for the whole day.** Sun or moon moves across a landscape that follows time and weather. Drag the arc to see any later hour: sky, light, temperature and rain move along.
+- **Maps you enjoy looking at.** Radar with forecast, satellite with city lights at night, daily photo of the Earth, lightning, wind as a flow, temperature and pressure. Tap anywhere for the weather there.
+- **Storms worldwide.** Active cyclones with track and forecast on the satellite image, plus an archive of the strongest storms to replay day by day.
+- **Answers instead of numbers.** Which jacket, when to air the rooms, when to run, have a barbecue or hang out the laundry, warmer or colder than yesterday.
+- **Warnings that reach you.** Official severe weather warnings, rain within the hour, lightning nearby, aurora and golden hour, each notice with its own switch.
+- **Nine widgets.** Thin lines right on your wallpaper; colour, font and background adjustable per widget, with preview.
+- **Three looks.** "Sonder" with landscape, "Calm cards" or "Live map", plus light, dark and your own photo.
+
+## What it looks like
+
+<p align="center"><img src="docs/en/karten/stile.png" width="960" alt="Home page in the three looks Sonder, Calm cards and Live map"><br><b>Three looks</b><br><sub>switch with one tap in the settings</sub></p>
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/zeit.png" alt="Day arc in the morning, at noon and in the evening"><br><b>Drag through the day</b><br><sub>sky and values follow your finger</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/karte.png" alt="Radar over Central Europe and satellite image at night"><br><b>Radar and satellite</b><br><sub>up to two hours ahead, with city lights at night</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/sturm.png" alt="Cyclone from above with track, list of the strongest storms"><br><b>Follow storms</b><br><sub>track on the daily photo, with archive</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/rat.png" alt="Clothing, best time, comparison with yesterday and a year ago"><br><b>What does it mean for me?</b><br><sub>clothing, best times, comparison, mountain weather</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/widgets.png" alt="Day arc, clock, five days and month as widgets"><br><b>Nine widgets</b><br><sub>fully adjustable, even without background</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/reise.png" alt="Four places side by side, the nicest weather marked per day, next to it the settings"><br><b>Travel view and settings</b><br><sub>where is it nicest and when? Everything in a few groups</sub></td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/en/tablet.png" width="960" alt="Tablet in landscape: home page and map"><br><b>Tablet and landscape</b><br><sub>bar at the side, cards in two columns</sub></p>
+
+## Quick start
+
+1. Install `Gimbo-Weather-….apk` from [Releases](../../releases/latest) on your phone.
+2. Search for a place or tap **My location**.
+3. Widgets: **Settings › Widgets**, tap one, "Add".
+
+> Play Protect: *Install anyway*.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Home page** | Day arc with time control, five days, rain by the quarter hour (1 km resolution in the Alps), landscape with rain, snow, fog, thunderstorms and moon phase |
+| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, comparison of several weather models; every card can be hidden |
+| **Advice** | Clothing and airing, best time for running, cycling, barbecue, laundry and stargazing, comparison with yesterday and a year ago |
+| **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
+| **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
+| **Notices** | Severe weather from the level you choose, rain, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
+| **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
+| **Places** | As many as you like, swipe to switch, travel view to compare, approximate location only |
+| **Settings** | Look, units, weather model, map quality and data use, backup by hand and daily |
+| **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
+
+## What works, what doesn't
+
+- **Warnings** are available for Austria, Germany, Switzerland and the USA, from the official service in each case.
+- **Lightning** comes from the weather satellite: Europe, Africa, the Middle East and the Atlantic, about 12 minutes delayed. There is no free source for America and Asia.
+- **Radar forecast** covers two hours wherever the German radar can see; elsewhere the radar ends at now and the model takes over.
+- **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
+- **Notices** follow Android's schedule, so not to the minute. If your phone restricts apps heavily, set the battery to "Unrestricted".
+
+## You can rely on
+
+- No account, no ads, no telemetry. All connections are listed under **Settings › Privacy**.
+- Coordinates are rounded to about 1 km before every request, and your location is only read while the app is open.
+- Without a connection the last data stays visible, with its time.
+- Updates are only installed after checksum and signature have been verified.
+
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>
+
+## Data
+
+Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (also via [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Maps: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Storms: GDACS. Aurora: NOAA SWPC. Borders and places: Natural Earth. None of these services endorses or reviews this app.
+
+## License
+
+[GPL-3.0](LICENSE), without warranty: anyone who passes on a modified Gimbo Weather must publish the source code under the same license. Contains AndroidX and Jetpack Compose by Google (Apache-2.0) and the fonts Jost and Allura (OFL 1.1), whose terms apply.
+
+## Building
+
+JDK 17 and Android SDK:
+
+```powershell
+cd android; ./gradlew assembleRelease
+```
+
+Tests: `./gradlew testDebugUnitTest`
+
+---
+
+<div align="center"><sub>Developed by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">GPL-3.0</a></sub></div>
