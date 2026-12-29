@@ -29,8 +29,10 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Karten, die man gern anschaut.** Radar mit Vorhersage, Satellit mit Stadtlichtern bei Nacht, Tagesfoto der Erde, Blitze, Wind als Strömung, Temperatur und Luftdruck. Antippen zeigt das Wetter an jeder Stelle.
 - **Stürme weltweit.** Aktive Wirbelstürme mit Zugbahn und Vorhersage auf dem Satellitenbild, dazu ein Archiv der stärksten Stürme, Tag für Tag nachzuspielen.
 - **Antworten statt Zahlen.** Welche Jacke, wann lüften, wann laufen, grillen oder Wäsche aufhängen, wärmer oder kälter als gestern.
-- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen in der nächsten Stunde, Blitze in der Nähe, Polarlicht und Goldene Stunde, jeder Hinweis einzeln schaltbar.
-- **Neun Widgets.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar, mit Vorschau.
+- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen mit Countdown auf dem Sperrbildschirm, Frost, Hitze, Pollen, Blitze in der Nähe und Polarlicht, jeder Hinweis einzeln schaltbar.
+- **Wetter entlang der Fahrt.** Start und Ziel wählen: wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann du besser losfährst.
+- **Ehrlich, wie sicher es ist.** 51 Rechnungen zeigen für jeden der 15 Tage, wie weit die Vorhersage auseinandergeht.
+- **Neun Widgets und ein lebendiger Hintergrund.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar. Oder gleich die ganze Landschaft als Hintergrundbild, passend zu Uhrzeit und Wetter.
 - **Drei Darstellungen.** „Sonder“ mit Landschaft, „Ruhige Karten“ oder „Live-Karte“, dazu hell, dunkel und eigenes Foto.
 
 ## So sieht es aus
@@ -50,6 +52,14 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 <td width="50%" align="center"><img src="docs/karten/widgets.png" alt="Tagesbogen, Uhr, fünf Tage und Monat als Widgets"><br><b>Neun Widgets</b><br><sub>frei einzustellen, auch ohne Hintergrund</sub></td>
 <td width="50%" align="center"><img src="docs/karten/reise.png" alt="Vier Orte nebeneinander, das schönste Wetter je Tag markiert, daneben die Einstellungen"><br><b>Reiseansicht und Einstellungen</b><br><sub>wo ist es wann am schönsten? Alles in wenigen Gruppen</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/route.png" alt="Fahrt auf der Karte, eingefärbt nach Wetter, darunter die Stationen mit Uhrzeit"><br><b>Routenwetter</b><br><sub>was wartet wo, und wann geht es besser?</sub></td>
+<td width="50%" align="center"><img src="docs/karten/sicher.png" alt="Fächer der möglichen Höchstwerte und 15 Tage mit Spanne"><br><b>Wie sicher ist das?</b><br><sub>51 Rechnungen, je schmaler, desto sicherer</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/hintergrund.png" alt="Landschaft mit Tagesbogen als Hintergrund des Startbildschirms, daneben das Wetterbild zum Teilen"><br><b>Lebendiger Hintergrund und Wetterbild</b><br><sub>am Startbildschirm oder zum Verschicken</sub></td>
+<td width="50%" align="center"><img src="docs/karten/wasser.png" alt="Wassertemperatur und Wellen am Meer"><br><b>Meer und Seen</b><br><sub>Wassertemperatur, Wellen, Badeseen der Alpen</sub></td>
+</tr>
 </table>
 
 <p align="center"><img src="docs/tablet.png" width="960" alt="Tablet im Querformat: Startseite und Karte"><br><b>Tablet und Querformat</b><br><sub>Leiste am Rand, Karten in zwei Spalten</sub></p>
@@ -67,13 +77,16 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | Bereich | Was es tut |
 |---|---|
 | **Startseite** | Tagesbogen mit Zeitregler, fünf Tage, Regen auf die Viertelstunde (Alpenraum auf 1 km genau), Landschaft mit Regen, Schnee, Nebel, Gewitter und Mondphase |
-| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond, UV, Luftqualität, Pollen, Vergleich mehrerer Wettermodelle; die meisten Karten ausblendbar |
+| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond, UV, Luftqualität, Pollen, Spanne aus 51 Modellläufen, Vergleich mehrerer Wettermodelle; die meisten Karten ausblendbar |
 | **Rat** | Kleidung und Lüften, bestes Zeitfenster für Laufen, Radfahren, Grillen, Wäsche und Sterne, Vergleich mit gestern und vor einem Jahr |
 | **Berg** | Schneefall- und Nullgradgrenze, Temperatur und Wind auf 1500 und 3000 m, Schneehöhe |
-| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
+| **Wasser** | Temperatur und Wellen am Meer, Temperatur von 77 Seen rund um die Alpen |
+| **Route** | Wetter entlang der Straße bis 48 Stunden voraus, gefährliche Abschnitte in Farbe, bessere Abfahrtszeit |
+| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
 | **Stürme** | Aktive tropische Wirbelstürme, letzte 60 Tage und Archiv, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
-| **Hinweise** | Unwetter ab gewählter Stufe, Regen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht |
+| **Hinweise** | Unwetter ab gewählter Stufe, Regen mit Countdown, Frost, Hitze, Pollen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
+| **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol, Wetterbild zum Teilen |
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
 | **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Sicherung von Hand und täglich |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
@@ -84,6 +97,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Blitze** kommen vom Wettersatelliten: Europa, Afrika, Naher Osten und Atlantik, 15 bis 20 Minuten verzögert. Für Amerika und Asien gibt es keine freie Quelle.
 - **Radar-Vorhersage** reicht dort zwei Stunden, wo das deutsche Radar hinsieht, sonst endet das Radar bei jetzt und das Modell übernimmt.
 - **Berg, Polarlicht und Zeitfenster** sind Rechenwerte aus Wettermodellen. Sie ersetzen weder Lawinenbericht noch amtliche Warnung.
+- **Routenwetter** rechnet mit freier Fahrt und Modellwerten je Stunde, nicht mit Stau oder dem Zustand der Straße.
 - **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Hält das Handy Apps stark zurück, den Akku auf „Nicht eingeschränkt“ stellen.
 
 ## Darauf ist Verlass
@@ -97,7 +111,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 ## Daten
 
-Wetter: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (auch über [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Karten: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Stürme: GDACS, Archiv IBTrACS der NOAA. Polarlicht: NOAA SWPC. Grenzen und Orte: Natural Earth. Kein Dienst steht hinter dieser App oder prüft sie.
+Wetter: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (auch über [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Seen: [Alplakes](https://www.alplakes.eawag.ch), Eawag (CC BY 4.0). Strecken: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL), OSRM bei FOSSGIS. Karten: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Stürme: GDACS, Archiv IBTrACS der NOAA. Polarlicht: NOAA SWPC. Grenzen und Orte: Natural Earth. Kein Dienst steht hinter dieser App oder prüft sie.
 
 ## Lizenz
 

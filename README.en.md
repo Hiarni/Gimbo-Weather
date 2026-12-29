@@ -29,8 +29,10 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Maps you enjoy looking at.** Radar with forecast, satellite with city lights at night, daily photo of the Earth, lightning, wind as a flow, temperature and pressure. Tap anywhere for the weather there.
 - **Storms worldwide.** Active cyclones with track and forecast on the satellite image, plus an archive of the strongest storms to replay day by day.
 - **Answers instead of numbers.** Which jacket, when to air the rooms, when to run, have a barbecue or hang out the laundry, warmer or colder than yesterday.
-- **Warnings that reach you.** Official severe weather warnings, rain within the hour, lightning nearby, aurora and golden hour, each notice with its own switch.
-- **Nine widgets.** Thin lines right on your wallpaper; colour, font and background adjustable per widget, with preview.
+- **Warnings that reach you.** Official severe weather warnings, rain with a countdown on the lock screen, frost, heat, pollen, lightning nearby and aurora, each notice with its own switch.
+- **Weather along the drive.** Pick start and destination: where rain, snow, ice or gusts are waiting, and when you had better leave.
+- **Honest about certainty.** 51 model runs show how far the forecast spreads for each of the 15 days.
+- **Nine widgets and a live wallpaper.** Thin lines right on your wallpaper; colour, font and background adjustable per widget. Or take the whole landscape as your wallpaper, following time and weather.
 - **Three looks.** "Sonder" with landscape, "Calm cards" or "Live map", plus light, dark and your own photo.
 
 ## What it looks like
@@ -50,6 +52,14 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 <td width="50%" align="center"><img src="docs/en/karten/widgets.png" alt="Day arc, clock, five days and month as widgets"><br><b>Nine widgets</b><br><sub>fully adjustable, even without background</sub></td>
 <td width="50%" align="center"><img src="docs/en/karten/reise.png" alt="Four places side by side, the nicest weather marked per day, next to it the settings"><br><b>Travel view and settings</b><br><sub>where is it nicest and when? Everything in a few groups</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/route.png" alt="Drive on the map, coloured by weather, stops with times below"><br><b>Route weather</b><br><sub>what is waiting where, and when is better?</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/sicher.png" alt="Fan of possible highs and 15 days with range"><br><b>How certain is this?</b><br><sub>51 runs, the narrower, the more certain</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/hintergrund.png" alt="Landscape with day arc as home screen wallpaper, next to it the weather picture to share"><br><b>Live wallpaper and weather picture</b><br><sub>on your home screen or to send</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/wasser.png" alt="Water temperature and waves at the sea"><br><b>Sea and lakes</b><br><sub>water temperature, waves, lakes of the Alps</sub></td>
+</tr>
 </table>
 
 <p align="center"><img src="docs/en/tablet.png" width="960" alt="Tablet in landscape: home page and map"><br><b>Tablet and landscape</b><br><sub>bar at the side, cards in two columns</sub></p>
@@ -67,13 +77,16 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | Area | What it does |
 |---|---|
 | **Home page** | Day arc with time control, five days, rain by the quarter hour (1 km resolution in the Alps), landscape with rain, snow, fog, thunderstorms and moon phase |
-| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, comparison of several weather models; most cards can be hidden |
+| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, range from 51 model runs, comparison of several weather models; most cards can be hidden |
 | **Advice** | Clothing and airing, best time for running, cycling, barbecue, laundry and stargazing, comparison with yesterday and a year ago |
 | **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
-| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
+| **Water** | Temperature and waves at the sea, temperature of 77 lakes around the Alps |
+| **Route** | Weather along the road up to 48 hours ahead, dangerous stretches in colour, better departure time |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
 | **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
-| **Notices** | Severe weather from the level you choose, rain, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
+| **Notices** | Severe weather from the level you choose, rain with countdown, frost, heat, pollen, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
+| **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon, weather picture to share |
 | **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, swipe to switch, travel view to compare, approximate location only |
 | **Settings** | Look, units, clock format as on your phone, weather model, map quality and data use, backup by hand and daily |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
@@ -84,6 +97,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Lightning** comes from the weather satellite: Europe, Africa, the Middle East and the Atlantic, 15 to 20 minutes delayed. There is no free source for America and Asia.
 - **Radar forecast** covers two hours wherever the German radar can see; elsewhere the radar ends at now and the model takes over.
 - **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
+- **Route weather** assumes free roads and hourly model values, not traffic or road condition.
 - **Notices** follow Android's schedule, so not to the minute. If your phone restricts apps heavily, set the battery to "Unrestricted".
 
 ## You can rely on
@@ -97,7 +111,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 ## Data
 
-Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (also via [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Maps: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Storms: GDACS, archive NOAA IBTrACS. Aurora: NOAA SWPC. Borders and places: Natural Earth. None of these services endorses or reviews this app.
+Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), [GeoSphere Austria](https://data.hub.geosphere.at) (CC BY 4.0), Deutscher Wetterdienst (also via [Bright Sky](https://brightsky.dev)), National Weather Service, MeteoAlarm. Lakes: [Alplakes](https://www.alplakes.eawag.ch), Eawag (CC BY 4.0). Routes: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), OSRM at FOSSGIS. Maps: [RainViewer](https://www.rainviewer.com), Deutscher Wetterdienst, EUMETSAT, NASA GIBS. Storms: GDACS, archive NOAA IBTrACS. Aurora: NOAA SWPC. Borders and places: Natural Earth. None of these services endorses or reviews this app.
 
 ## License
 

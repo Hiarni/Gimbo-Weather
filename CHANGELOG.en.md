@@ -12,6 +12,32 @@
 
 </div>
 
+## 1.0.0
+
+- Route weather: pick start, destination and departure; the map shows where rain, snow, ice or gusts are waiting, and when leaving would be better
+- How certain is the forecast? 51 model runs show the possible range for each of the 15 days
+- Cloud film: play the satellite image of the last six hours
+- Live wallpaper: the landscape on your home screen follows time and weather, with the day arc if you like
+- Rain countdown on the lock screen: counts until the rain starts or stops
+- New notices for frost, heat and high pollen, each pollen type selectable
+- Sea and lakes: water temperature and waves at the coast, temperature of 77 lakes around the Alps
+- Share the weather as a picture: landscape with day arc and five days
+- Quick settings tile, and shortcuts on the app icon to radar, route, storms and places
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Forecast-0EA5E9?style=flat-square" alt="Forecast"></picture> | Rain, gusts and weather icons now sit at the right hour. They used to appear one hour late, on the map too, and quarter-hour rain outside the Alps 15 minutes late |
+| <picture><img src="https://img.shields.io/badge/Forecast-0EA5E9?style=flat-square" alt="Forecast"></picture> | A few drops no longer count as the start of rain, and a single dry quarter hour no longer counts as its end |
+| <picture><img src="https://img.shields.io/badge/Notices-F59E0B?style=flat-square" alt="Notices"></picture> | Every place gets its own notices, and they disappear when you remove it |
+| <picture><img src="https://img.shields.io/badge/Display-8B5CF6?style=flat-square" alt="Display"></picture> | Clock and battery stay readable in the live map style when you scroll down in light mode |
+
+</details>
+
 ## 0.1.1
 
 - New icon and banner in the style of the Gimbo family

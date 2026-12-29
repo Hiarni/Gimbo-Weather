@@ -12,6 +12,32 @@
 
 </div>
 
+## 1.0.0
+
+- Routenwetter: Start, Ziel und Abfahrt wählen, die Karte zeigt, wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann es besser wäre
+- Wie sicher ist die Vorhersage? 51 Rechnungen zeigen für jeden der 15 Tage die mögliche Spanne
+- Wolkenfilm: das Satellitenbild der letzten sechs Stunden zum Abspielen
+- Lebendiger Hintergrund: die Landschaft auf dem Startbildschirm folgt Uhrzeit und Wetter, auf Wunsch mit Tagesbogen
+- Regen-Countdown auf dem Sperrbildschirm: zählt, bis der Regen kommt oder aufhört
+- Neue Hinweise für Frost, Hitze und starken Pollenflug, Pollenarten einzeln wählbar
+- Meer und Seen: Wassertemperatur und Wellen an der Küste, Temperatur von 77 Seen rund um die Alpen
+- Wetterbild teilen: die Landschaft mit Tagesbogen und fünf Tagen als Bild verschicken
+- Kachel für die Schnelleinstellungen und Abkürzungen am App-Symbol zu Radar, Route, Stürmen und Orten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Vorhersage-0EA5E9?style=flat-square" alt="Vorhersage"></picture> | Regen, Böen und Wettersymbol stehen bei der richtigen Stunde. Bisher erschienen sie eine Stunde zu spät, auch auf der Karte, der Regen auf die Viertelstunde außerhalb des Alpenraums 15 Minuten |
+| <picture><img src="https://img.shields.io/badge/Vorhersage-0EA5E9?style=flat-square" alt="Vorhersage"></picture> | Ein paar Tropfen gelten nicht mehr als Beginn des Regens und eine trockene Viertelstunde nicht mehr als sein Ende |
+| <picture><img src="https://img.shields.io/badge/Hinweise-F59E0B?style=flat-square" alt="Hinweise"></picture> | Jeder Ort bekommt seine eigenen Hinweise, und sie verschwinden, wenn man ihn entfernt |
+| <picture><img src="https://img.shields.io/badge/Darstellung-8B5CF6?style=flat-square" alt="Darstellung"></picture> | Uhr und Akku bleiben in der Live-Karte lesbar, wenn man im hellen Design nach unten scrollt |
+
+</details>
+
 ## 0.1.1
 
 - Neues Icon und Banner im Stil der Gimbo-Familie
