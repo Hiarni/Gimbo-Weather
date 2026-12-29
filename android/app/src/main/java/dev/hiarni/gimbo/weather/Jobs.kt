@@ -24,12 +24,24 @@ import java.time.LocalTime
 
 /** Regelmäßiges Auffrischen: Wetter, Widgets, Hinweise, Sicherung und Update-Prüfung. Android bündelt die Läufe. */
 class Jobs : JobService() {
-    @Volatile private var stopped = false
-    override fun onStartJob(p: JobParameters): Boolean { stopped = false; Thread { runCatching { work(applicationContext) { stopped } }; jobFinished(p, false) }.start(); return true }
-    override fun onStopJob(p: JobParameters): Boolean { stopped = true; return false }
+    private val stops = java.util.concurrent.ConcurrentHashMap<Int, Boolean>() // je Aufgabe, beide können zugleich laufen
+    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { runCatching { if (id == ONCE) widgets(applicationContext) { stops.containsKey(id) } else work(applicationContext) { stops.containsKey(id) } }; jobFinished(p, false) }.start(); return true }
+    override fun onStopJob(p: JobParameters): Boolean { stops[p.jobId] = true; return false }
 
     companion object {
-        private const val ID = 1
+        private const val ID = 1; private const val ONCE = 2
+        /** Widgets einmal bald mit Netz auffrischen. Ein Widget-Empfänger selbst darf nicht auf das Netz warten. */
+        fun once(c: Context) { val js = c.getSystemService(JobScheduler::class.java); if (js.getPendingJob(ONCE) != null) return
+            fun job(fast: Boolean) = JobInfo.Builder(ONCE, ComponentName(c, Jobs::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).apply { if (fast && Build.VERSION.SDK_INT >= 31) setExpedited(true) }.build()
+            if (js.schedule(job(true)) != JobScheduler.RESULT_SUCCESS) js.schedule(job(false)) }
+
+        private fun widgets(c: Context, stop: () -> Boolean) { Store.init(c)
+            for (p in Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) }.distinct()) { if (stop()) return; if ((Store.reports[p.id]?.loaded ?: 0) < nowSec() - 1500) Store.load(p) }
+            Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } } }
+
+        /** Orte mit vollem Abruf und die übrigen, für die nur die Warnungen geholt werden. */
+        internal fun split(all: List<Place>, current: Place?, placed: List<Place>): Pair<List<Place>, List<Place>> { val used = (all.take(8) + placed + listOfNotNull(current)).distinct(); return used to all - used.toSet() }
+
         fun schedule(c: Context) {
             val s = Store.settings.value; val js = c.getSystemService(JobScheduler::class.java)
             val alerts = s.notifyFlash || s.notifyAurora || s.notifyGolden || s.notifyWarn || s.notifyRain || s.notifyMorning || s.notifyStorm
@@ -43,8 +55,9 @@ class Jobs : JobService() {
 
         internal fun work(c: Context, stop: () -> Boolean) {
             Store.init(c); Draw.init(c); val s = Store.settings.value; if (s.notifyAurora) Store.loadKp()
-            val used = (Store.places.value.take(8) + Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) } + listOfNotNull(Store.places.value.getOrNull(Store.current.value))).distinct()
+            val (used, rest) = split(Store.places.value, Store.places.value.getOrNull(Store.current.value), Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) })
             for (p in used) { if (stop()) return; Store.load(p)?.let { runCatching { Notes.check(c, p, it, s) } } }
+            if (s.notifyWarn) for (p in rest) { if (stop()) return; runCatching { Notes.warn(c, p, Net.warnings(p), s) { x -> Store.cached(p)?.forecast?.off(x) ?: (java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000) } } }
             Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } }
             val today = LocalDate.now().toString(); val pr = Store.prefs
             if (s.notifyStorm && pr.getString("stormDay", "") != today + LocalTime.now().hour / 6) runCatching { Notes.storms(c); pr.edit().putString("stormDay", today + LocalTime.now().hour / 6).apply() }
@@ -69,27 +82,48 @@ object Notes {
         m.createNotificationChannel(NotificationChannel(WARN, t("Unwetterwarnungen", "Severe weather warnings"), NotificationManager.IMPORTANCE_DEFAULT)) }
     fun allowed(c: Context) = c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-    fun show(c: Context, channel: String, id: Int, title: String, text: String, tab: String, place: String = "") {
+    fun show(c: Context, channel: String, id: Int, title: String, text: String, tab: String, place: String = "", until: Long = 0) {
         channels(c)
         val open = PendingIntent.getActivity(c, 10_000 + id, Intent(c, MainActivity::class.java).setAction("note$id").putExtra("tab", tab).putExtra("place", place), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        c.getSystemService(NotificationManager::class.java).notify(id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
+        c.getSystemService(NotificationManager::class.java).notify(id, Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text.lineSequence().first()).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).apply { if (until > 0) setTimeoutAfter((until - nowSec()).coerceAtLeast(60) * 1000) }.build())
     }
 
-    /** Neue Warnungen ab der gewählten Stufe; [seen] sind die schon gemeldeten. */
-    fun fresh(w: Warnings?, level: Int, seen: Set<String>, now: Long) = w?.list.orEmpty().filter { it.level >= level && it.to > now && it.id !in seen }
+    /** Eine schon gemeldete Warnung. [note] ist die Nummer ihres Hinweises. */
+    class Told(val note: Int, val level: Int, val to: Long, val title: String) {
+        override fun toString() = "$note|$level|$to|$title"
+        companion object { fun of(s: String): Told? { val f = s.split('|', limit = 4); return if (f.size < 4) null else Told(f[0].toIntOrNull() ?: return null, f[1].toIntOrNull() ?: return null, f[2].toLongOrNull() ?: return null, f[3]) } }
+    }
+
+    /**
+     * Gleicht gültige Warnungen mit den gemeldeten ab. Die Dienste vergeben beim Fortschreiben neue Kennungen, darum zählen Titel und Zeit: neu melden nur bei
+     * höherer Stufe oder wenn sie mehr als drei Stunden länger gilt. Ergebnis: zu zeigende Warnungen mit Nummer, neuer Merkstand, zu löschende Nummern.
+     */
+    fun compare(list: List<Warning>, told: List<Told>, level: Int, place: String, now: Long): Triple<List<Pair<Warning, Int>>, List<Told>, List<Int>> {
+        val show = mutableListOf<Pair<Warning, Int>>(); val keep = told.toMutableList(); val alive = mutableSetOf<Int>()
+        for (w in list.filter { it.level >= level && it.to > now }.sortedBy { it.from }) {
+            val t = keep.firstOrNull { it.title == w.title && w.from <= it.to }
+            if (t == null || w.level > t.level || w.to > t.to + 3 * 3600) { val note = t?.note ?: "$place|${w.title}|${w.from}".hashCode(); show += w to note; keep.remove(t); keep += Told(note, maxOf(w.level, t?.level ?: 0), maxOf(w.to, t?.to ?: 0), w.title); alive += note } else alive += t.note
+        }
+        return Triple(show, keep.filter { it.note in alive }, keep.map { it.note }.filter { it !in alive })
+    }
+
+    /** Meldet Neues und nimmt Aufgehobenes zurück. Ohne Auskunft bleibt alles, wie es ist. */
+    fun warn(c: Context, p: Place, w: Warnings?, s: Settings, off: (Long) -> Int) { if (w == null) return
+        val now = nowSec(); val key = "warned" + p.id; val (show, keep, gone) = compare(w.list, Store.prefs.getStringSet(key, emptySet())!!.mapNotNull(Told::of), s.warnLevel, p.id, now)
+        for ((x, note) in show) show(c, WARN, note, "${x.title}: ${p.name}", t("Von ${stamp(x.from, now, off(x.from))} bis ${stamp(x.to, now, off(x.to))}", "From ${stamp(x.from, now, off(x.from))} to ${stamp(x.to, now, off(x.to))}") + "\n" + x.text.take(600), "home", p.id, x.to)
+        val m = c.getSystemService(NotificationManager::class.java); for (n in gone) m.cancel(n)
+        Store.prefs.edit().putStringSet(key, keep.map { it.toString() }.toSet()).apply() }
 
     fun check(c: Context, p: Place, r: Report, s: Settings) {
         val now = nowSec(); val pr = Store.prefs; val f = r.forecast; val u = Units(s)
-        if (s.notifyWarn) { val key = "warned" + p.id; val seen = pr.getStringSet(key, emptySet())!!; val new = fresh(r.warnings, s.warnLevel, seen, now)
-            for (w in new) show(c, WARN, (p.id + w.id).hashCode(), "${w.title}: ${p.name}", t("Von ${stamp(w.from, now, f.off(w.from))} bis ${stamp(w.to, now, f.off(w.to))}", "From ${stamp(w.from, now, f.off(w.from))} to ${stamp(w.to, now, f.off(w.to))}") + "\n" + w.text.take(600), "home", p.id)
-            // Nur noch gültige merken, damit die Liste nicht wächst; ohne Auskunft bleibt sie
-            if (r.warnings != null) { val valid = r.warnings.list.map { it.id }.toSet(); pr.edit().putStringSet(key, (seen + new.map { it.id }).filter { it in valid }.toSet()).apply() } }
+        if (s.notifyWarn) warn(c, p, r.warnings, s, f::off)
+        if (now - r.loaded > 2 * 3600) return // Abruf misslungen: aus einer alten Prognose keine Hinweise ableiten
         val main = p.id == Store.places.value.getOrNull(Store.current.value)?.id; if (!main) return
         if (s.notifyRain) { val at = f.nextRain(now); val last = pr.getLong("rainNoted", 0)
             if (at != null && at - now in 300..3600 && now - last > 3 * 3600) { show(c, INFO, 901, f.rainText(now), p.name, "home", p.id); pr.edit().putLong("rainNoted", now).apply() } }
         val km = r.flash
         if (s.notifyFlash && km != null && km in 0.0..40.0 && now - r.loaded < 900 && now - pr.getLong("flashNoted", 0) > 2 * 3600) { show(c, WARN, 903, if (km < 5) t("Blitze ganz in der Nähe", "Lightning very close") else t("Blitze ${u.distance(km * 1000)} entfernt", "Lightning ${u.distance(km * 1000)} away"), p.name, "home", p.id); pr.edit().putLong("flashNoted", now).apply() }
-        if (s.notifyAurora) Ideas.aurora(Store.kp.value, f, now, p.lat, p.lon)?.let { a -> val night = f.date(a.time - 43200).toString()
+        if (s.notifyAurora) Ideas.aurora(Store.kp.value.filter { it.first < now + 12 * 3600 }, f, now, p.lat, p.lon)?.let { a -> val night = f.date(a.time - 43200).toString()
             if (a.level > 0 && !(a.cloud > 70) && a.time - now < 12 * 3600 && pr.getString("aurora", "") != night) { show(c, INFO, 904, t("Polarlicht möglich ab ${f.hm(a.time)}", "Aurora possible from ${f.hm(a.time)}"), if (a.level == 2) t("Mit freiem Auge, Kp ${u.plain(a.kp, 1)}", "To the naked eye, Kp ${u.plain(a.kp, 1)}") else t("Tief am Horizont, am besten mit der Kamera, Kp ${u.plain(a.kp, 1)}", "Low on the horizon, best with a camera, Kp ${u.plain(a.kp, 1)}"), "home", p.id); pr.edit().putString("aurora", night).apply() } }
         if (s.notifyGolden) Ideas.golden(f, now, p.lat, p.lon).firstOrNull { !it.morning }?.let { g -> val day = f.date(g.from).toString()
             if (g.from - now in -600..4500 && g.cloud in 0.0..75.0 && pr.getString("golden", "") != day) { show(c, INFO, 905, t("Goldene Stunde ${f.hm(g.from)}–${f.hm(g.to)}", "Golden hour ${f.hm(g.from)}–${f.hm(g.to)}"), "${p.name}: ${Ideas.colors(g)}", "home", p.id); pr.edit().putString("golden", day).apply() } }

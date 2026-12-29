@@ -12,9 +12,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Alles zu einem Ort, zuletzt geladen um [loaded] (Sekunden). */
-/** [flash] Abstand des nächsten Blitzes in km, −1 keiner, null unbekannt. */
-class Report(val forecast: Forecast, val air: Air?, val warnings: Warnings?, val loaded: Long, val year: Past? = null, val flash: Double? = null)
+/** Alles zu einem Ort, zuletzt geladen um [loaded] (Sekunden), die Warnungen um [warned]. [flash] Abstand des nächsten Blitzes in km, −1 keiner, null unbekannt. */
+class Report(val forecast: Forecast, val air: Air?, val warnings: Warnings?, val loaded: Long, val year: Past? = null, val flash: Double? = null, val lat: Double = Double.NaN, val lon: Double = Double.NaN, val warned: Long = loaded) {
+    /** Genau für diesen Punkt geladen. „Mein Standort“ behält seine Kennung an jedem Ort, sie allein genügt nicht. */
+    fun of(p: Place) = lat == p.lat && lon == p.lon
+    /** Noch dieselbe Gegend (rund 5 km): taugt, bis der neue Stand da ist. */
+    fun near(p: Place) = kotlin.math.abs(lat - p.lat) < .05 && kotlin.math.abs(lon - p.lon) < .07
+}
 
 /** Zustand der App: Einstellungen, Orte, geladenes Wetter. Dateien werden unteilbar geschrieben. */
 object Store {
@@ -34,7 +38,8 @@ object Store {
 
     val prefs get() = app.getSharedPreferences("weather", Context.MODE_PRIVATE)
 
-    @Synchronized fun init(ctx: Context) {
+    fun init(ctx: Context) { if (!ready) start(ctx) }
+    @Synchronized private fun start(ctx: Context) {
         if (ready) return
         app = ctx.applicationContext
         runCatching { settings.value = Settings.of(JSONObject(read("settings.json"))) }
@@ -60,7 +65,7 @@ object Store {
         io.execute { write("settings.json", s.json().toString()) }
         if (s.model != before.model) refreshAll(true)
         if (s.every != before.every) Jobs.schedule(app)
-        if (s.temp != before.temp || s.wind != before.wind) Widgets.updateAll(app)
+        if (s.temp != before.temp || s.wind != before.wind || s.rain != before.rain) Widgets.updateAll(app)
     }
 
     fun setPlaces(list: List<Place>) {
@@ -69,11 +74,13 @@ object Store {
         select(list.indexOfFirst { it.id == keep }.coerceAtLeast(0))
         val text = JSONArray(list.map { it.json() }).toString()
         io.execute { write("places.json", text); val ids = list.map { cacheFile(it).name }; File(app.filesDir, "cache").listFiles()?.filter { it.name !in ids }?.forEach { it.delete() } }
-        for (id in reports.keys.toList()) if (list.none { it.id == id }) { reports.remove(id); errors.remove(id) }
+        for ((id, r) in reports.toMap()) { val p = list.firstOrNull { it.id == id }; if (p == null || !r.near(p)) { reports.remove(id); errors.remove(id) }; if (p == null) prefs.edit().remove("warned$id").apply() }
+        Widgets.updateAll(app)
     }
 
     fun select(i: Int) {
-        current.value = i.coerceIn(0, maxOf(0, places.value.size - 1))
+        val before = current.value; current.value = i.coerceIn(0, maxOf(0, places.value.size - 1))
+        if (current.value != before) Widgets.updateAll(app) // Widgets ohne festen Ort folgen
         prefs.edit().putInt("current", current.value).apply()
     }
 
@@ -94,7 +101,8 @@ object Store {
         val near = o.optJSONArray("near")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { x -> x.getLong(0) to x.getDouble(1) } } }
         val fc = if (near.isNullOrEmpty()) f else Forecast(f.now, f.hours, f.days, near + f.quarters.filter { it.first >= near.last().first + 900 }, f.offset, f.elevation, f.zone)
         return Report(fc, runCatching { Forecast.parseAir(o.getJSONObject("air")) }.getOrNull(), o.optJSONObject("warn")?.let(::warningsOf), o.getLong("at"),
-            o.optJSONObject("year")?.let { Past(it.optString("date"), it.optDouble("max"), it.optDouble("min"), it.optDouble("rain"), it.optInt("code")) }, if (o.has("flash")) o.getDouble("flash") else null)
+            o.optJSONObject("year")?.let { Past(it.optString("date"), it.optDouble("max"), it.optDouble("min"), it.optDouble("rain"), it.optInt("code")) }, if (o.has("flash")) o.getDouble("flash") else null,
+            o.optDouble("lat"), o.optDouble("lon"), o.optLong("warned", o.getLong("at")))
     }
 
     fun warningsJson(w: Warnings): JSONObject = JSONObject().put("covered", w.covered).put("source", w.source).put("community", w.community)
@@ -103,16 +111,19 @@ object Store {
         Warning(it.optString("id"), it.optString("title"), it.optInt("level", 1), it.optLong("from"), it.optLong("to"), it.optString("text"), it.optString("source")) },
         o.optBoolean("covered"), o.optString("source"), o.optString("community"))
 
-    fun cached(p: Place): Report? = runCatching { build(JSONObject(cacheFile(p).readText())) }.getOrNull()
+    fun cached(p: Place): Report? = runCatching { build(JSONObject(cacheFile(p).readText())) }.getOrNull()?.takeIf { it.near(p) }
+    /** Der Ort ist inzwischen woanders (Standort): dieser Abruf hat sich erledigt. */
+    private fun moved(p: Place) = places.value.any { it.id == p.id && (it.lat != p.lat || it.lon != p.lon) }
 
     /** Lädt einen Ort (blockiert). Jung genug: nichts tun. Scheitern nur die Nebenquellen, bleibt deren letzter Stand. */
     fun load(p: Place, force: Boolean = false): Report? = synchronized(locks.getOrPut(p.id) { Any() }) {
-        val old = reports[p.id] ?: cached(p)
+        if (moved(p)) return null
+        val old = reports[p.id]?.takeIf { it.near(p) } ?: cached(p)
         val age = nowSec() - (old?.loaded ?: 0)
-        if (old != null && (Demo.clock > 0 || age in 0 until if (force) 20 else 600)) return old
+        if (old != null && old.of(p) && (Demo.clock > 0 || age in 0 until if (force) 20 else 600)) return old
         loading[p.id] = true
         try {
-            val o = JSONObject().put("at", nowSec())
+            val o = JSONObject().put("at", nowSec()).put("lat", p.lat).put("lon", p.lon)
             val air = net.submit<JSONObject?> { runCatching { Net.json(Net.airUrl(p)) }.getOrNull() }
             val warn = net.submit<Warnings?> { runCatching { Net.warnings(p) }.getOrNull() }
             val flash = net.submit<Double?> { runCatching { Net.flash(p) }.getOrNull() }
@@ -120,13 +131,17 @@ object Store {
             val today = java.time.LocalDate.now(); val year = old?.year?.takeIf { it.date == today.minusYears(1).toString() }?.let { java.util.concurrent.CompletableFuture.completedFuture<Past?>(it) } ?: net.submit<Past?> { runCatching { Net.yearAgo(p, today) }.getOrNull() }
             val near = net.submit<List<Pair<Long, Double>>?> { Net.nowcast(p) }
             o.put("fc", Net.json(Net.forecastUrl(p, settings.value.model)))
-            air.get()?.let { o.put("air", it) }
+            // Luftwerte ändern sich langsam: bei einem Aussetzer bleibt der letzte Stand bis zu sechs Stunden
+            val airNow = air.get(); if (airNow != null) o.put("air", airNow).put("airAt", nowSec())
+            else if (old != null) runCatching { JSONObject(cacheFile(p).readText()) }.getOrNull()?.let { b -> if (nowSec() - b.optLong("airAt") < 6 * 3600) b.optJSONObject("air")?.let { o.put("air", it).put("airAt", b.optLong("airAt")) } }
             // Warnung nicht ladbar: höchstens drei Stunden alten Stand weiterzeigen, danach lieber keinen
-            (warn.get() ?: old?.warnings?.takeIf { age < 3 * 3600 })?.let { o.put("warn", warningsJson(it)) }
+            val warnNow = warn.get(); val warned = if (warnNow != null) nowSec() else old?.warned ?: 0
+            (warnNow ?: old?.warnings?.takeIf { stillGood(warned, nowSec()) })?.let { o.put("warn", warningsJson(it)).put("warned", warned) }
             near.get()?.let { o.put("near", JSONArray(it.map { (a, b) -> JSONArray().put(a).put(b) })) }
             flash.get()?.let { o.put("flash", it) }
             year.get()?.let { o.put("year", JSONObject().put("date", it.date).put("max", it.max).put("min", it.min).put("rain", it.rain).put("code", it.code)) }
             val r = build(o)
+            if (moved(p)) return null
             runCatching { cacheFile(p).writeText(o.toString()) }
             if (places.value.any { it.id == p.id }) reports[p.id] = r
             errors.remove(p.id)
@@ -137,14 +152,16 @@ object Store {
         } finally { loading.remove(p.id) }
     }
 
+    /** Alte Warnungen gelten höchstens drei Stunden weiter, gemessen an ihrem eigenen Abruf. */
+    internal fun stillGood(warned: Long, now: Long) = now - warned in 0 until 3 * 3600
+
     private val ui = Executors.newFixedThreadPool(3)
     fun refresh(p: Place, force: Boolean = false) = ui.execute { load(p, force); Widgets.updateAll(app) }
     fun refreshAll(force: Boolean = false) = places.value.forEach { p -> ui.execute { load(p, force) } }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
 
     /** Kp-Vorhersage für Polarlichter, weltweit gleich, höchstens alle drei Stunden geladen. */
-    val kp = mutableStateOf<List<Pair<Long, Double>>>(emptyList()); @Volatile private var kpAt = 0L
-    @Synchronized fun loadKp() { if (nowSec() - kpAt < 3 * 3600) return
-        runCatching { Net.kp() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { kp.value = it; kpAt = nowSec() } }
+    val kp = mutableStateOf<List<Pair<Long, Double>>>(emptyList()); @Volatile private var kpAt = 0L; private val kpLock = Any() // eigene Sperre: sonst wartet init() auf das Netz
+    fun loadKp() = synchronized(kpLock) { if (nowSec() - kpAt >= 3 * 3600) runCatching { Net.kp() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { kp.value = it; kpAt = nowSec() } }
 
     // Sicherung
 

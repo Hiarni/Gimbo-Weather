@@ -51,7 +51,8 @@ object Widgets {
     /** Alle Widgets auf dem Startbildschirm. */
     fun placed(c: Context): List<Pair<Int, WidgetKind>> { val m = AppWidgetManager.getInstance(c) ?: return emptyList(); return WidgetKind.entries.flatMap { k -> m.getAppWidgetIds(ComponentName(c, k.cls)).map { it to k } } }
 
-    fun updateAll(c: Context) { work.execute { runCatching { placed(c).forEach { (id, k) -> update(c, id, k) } } } }
+    private val queued = java.util.concurrent.atomic.AtomicBoolean()
+    fun updateAll(c: Context) { if (queued.compareAndSet(false, true)) work.execute { queued.set(false); runCatching { placed(c).forEach { (id, k) -> update(c, id, k) } } } }
 
     /** Zeichnet ein Widget neu (im Hintergrund aufrufen). */
     fun update(c: Context, id: Int, k: WidgetKind) {
@@ -133,7 +134,7 @@ object Widgets {
         // Im Widget wartet niemand auf Kacheln: erst laden, dann zeichnen
         Tiles.loadNow(paint.wanted(m, sat, 1.0) + last?.source?.let { paint.wanted(m, it, 0.0) }.orEmpty())
         paint.draw(g, m, MapLook(listOf(sat), last?.source), 1.0, u, null, null, emptyList()); paint.cities(g, m, p, null); paint.mark(g, m, p)
-        val f = Store.reports[p.id]?.forecast; val label = if (last == null) t("Kein Radar", "No radar") else "Radar " + stamp(last.time, last.time, f?.offset ?: 0).ifEmpty { "" }
+        val f = (Store.reports[p.id] ?: Store.cached(p))?.forecast; val label = if (last == null) t("Kein Radar", "No radar") else "Radar " + stamp(last.time, last.time, f?.off(last.time) ?: (java.util.TimeZone.getDefault().getOffset(last.time * 1000) / 1000)).ifEmpty { "" }
         val look = Look(-1, shadow = true, units = u); Draw.text(g, label, 12f, h - 12, Draw.ink(look, 13f))
     }
 }
@@ -141,9 +142,8 @@ object Widgets {
 abstract class BaseWidget(private val kind: WidgetKind) : AppWidgetProvider() {
     private fun run(c: Context, ids: IntArray) {
         val done = goAsync(); val app = c.applicationContext
-        Thread { try { Store.init(app); ids.forEach { runCatching { Widgets.update(app, it, kind) } }; Jobs.schedule(app)
-            // Gleich nach dem Ablegen ist oft noch nichts geladen
-            ids.toList().mapNotNull { Widgets.place(Widgets.read(app, it)) }.distinct().forEach { p -> if ((Store.reports[p.id]?.loaded ?: 0) < nowSec() - 1500) { Store.load(p); ids.forEach { runCatching { Widgets.update(app, it, kind) } } } } } finally { done.finish() } }.start()
+        // Hier nur aus dem Speicher zeichnen, Android gibt dem Empfänger wenig Zeit. Netz und Radarbild folgen in der Aufgabe.
+        Thread { try { Store.init(app); if (kind != WidgetKind.RADAR) ids.forEach { runCatching { Widgets.update(app, it, kind) } }; Jobs.schedule(app); Jobs.once(app) } finally { done.finish() } }.start()
     }
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = run(c, ids)
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = run(c, intArrayOf(id))

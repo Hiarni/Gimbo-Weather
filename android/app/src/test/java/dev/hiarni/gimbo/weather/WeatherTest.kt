@@ -6,6 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.fail
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -85,9 +88,42 @@ class WeatherTest {
         fun at(lat: Double, now: String = "2026-12-28T12:00:00Z") = Net.parseMeteoAlarm(JSONObject(o), Place("x", "x", lat, 7.5, "CH"), isoSec(now)).list
         assertEquals(2, at(46.5).single().level); assertTrue(at(47.5).isEmpty()); assertTrue(at(46.5, "2026-12-30T00:00:00Z").isEmpty())
     }
-    @Test fun only_new_warnings_notify() {
-        val a = Warning("a", "Wind", 2, 0, 100, "", ""); val b = Warning("b", "Schnee", 1, 0, 100, "", ""); val w = Warnings(listOf(a, b), true)
-        assertEquals(listOf(a), Notes.fresh(w, 2, emptySet(), 50)); assertTrue(Notes.fresh(w, 2, setOf("a"), 50).isEmpty()); assertTrue(Notes.fresh(w, 1, emptySet(), 200).isEmpty()); assertTrue(Notes.fresh(null, 1, emptySet(), 0).isEmpty())
+    @Test fun warnings_notify_once_and_are_withdrawn() {
+        val h = 3600L; fun w(id: String, title: String, level: Int, from: Long, to: Long) = Warning(id, title, level, from, to, "", "")
+        val a = w("a", "Wind", 2, 0, 10 * h); val (show, told, gone) = Notes.compare(listOf(a, w("b", "Schnee", 1, 0, 10 * h)), emptyList(), 2, "x", h)
+        assertEquals(listOf(a), show.map { it.first }); assertTrue(gone.isEmpty()); val back = told.map { Notes.Told.of(it.toString())!! }; assertEquals(told.toString(), back.toString())
+        // Fortgeschrieben mit neuer Kennung und etwas anderer Zeit: kein neuer Hinweis
+        Notes.compare(listOf(w("a2", "Wind", 2, 0, 12 * h)), back, 2, "x", 2 * h).let { (s, k, g) -> assertTrue(s.isEmpty()); assertEquals(1, k.size); assertTrue(g.isEmpty()) }
+        // Höhere Stufe und deutlich länger melden, unter derselben Nummer
+        for (x in listOf(w("a3", "Wind", 3, 0, 10 * h), w("a4", "Wind", 2, 0, 14 * h))) Notes.compare(listOf(x), back, 2, "x", 2 * h).let { (s, k, g) -> assertEquals(show[0].second, s.single().second); assertEquals(1, k.size); assertTrue(g.isEmpty()) }
+        // Aufgehoben oder abgelaufen: Hinweis weg. Ein späterer eigener Sturm zählt neu, auch an einem anderen Ort
+        Notes.compare(emptyList(), back, 2, "x", 2 * h).let { (s, k, g) -> assertTrue(s.isEmpty() && k.isEmpty()); assertEquals(listOf(show[0].second), g) }
+        Notes.compare(listOf(w("c", "Wind", 2, 40 * h, 50 * h)), back, 2, "x", 11 * h).let { (s, _, g) -> assertEquals(1, s.size); assertNotEquals(show[0].second, s[0].second); assertEquals(1, g.size) }
+        assertNotEquals(show[0].second, Notes.compare(listOf(a), emptyList(), 2, "y", h).first[0].second); assertNull(Notes.Told.of("urn:alt"))
+    }
+    @Test fun the_right_service_answers() {
+        fun p(lat: Double, lon: Double, c: String, gps: Boolean = true) = Place("gps", "x", lat, lon, c, "", gps)
+        val none = Warnings(emptyList(), false); val some = Warnings(emptyList(), true)
+        val davos = p(46.8, 9.83, "CH"); assertEquals(listOf(Net.Service.ZAMG, Net.Service.METEOALARM), Net.services(davos)); assertEquals(listOf(Net.Service.ZAMG, Net.Service.DWD), Net.services(p(48.14, 11.58, "DE")))
+        assertEquals(listOf(Net.Service.ZAMG), Net.services(p(48.2, 16.37, "AT", false))); assertEquals(listOf(Net.Service.METEOALARM), Net.services(p(46.8, 9.83, "CH", false))); assertTrue(Net.services(p(35.0, 139.0, "JP")).isEmpty())
+        assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(404) else some }); assertSame(some, Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else some })
+        assertFalse(Net.warnings(davos) { throw Net.Http(404) }.covered)
+        try { Net.warnings(davos) { if (it == Net.Service.ZAMG) throw Net.Http(503) else none }; fail() } catch (e: Net.Http) { assertEquals(503, e.code) }
+    }
+    @Test fun missing_times_are_not_1970() {
+        val now = nowSec(); val b = Net.parseBright(JSONObject("""{"alerts":[{"id":1,"severity":"moderate","event_de":"frost","event_en":"frost","headline_de":"h","headline_en":"h","description_de":"d","description_en":"d","onset":null,"effective":"2026-12-28T10:00:00+00:00","expires":null}]}""")).list.single()
+        assertEquals(isoSec("2026-12-28T10:00:00Z"), b.from); assertTrue(b.to > now)
+        val n = Net.parseNws(JSONObject("""{"features":[{"id":"a","properties":{"id":"a","event":"Wind Advisory","status":"Actual","severity":"Moderate","onset":null,"effective":"2026-12-28T10:00:00+00:00","ends":null,"expires":"2026-12-29T10:00:00+00:00"}}]}""")).list.single()
+        assertEquals(isoSec("2026-12-28T10:00:00Z"), n.from); assertEquals(isoSec("2026-12-29T10:00:00Z"), n.to)
+    }
+    @Test fun a_report_belongs_to_its_coordinates() {
+        val r = Report(f, null, null, 0, lat = 48.2, lon = 16.37); fun p(lat: Double) = Place("gps", "x", lat, 16.37, gps = true)
+        assertTrue(r.of(p(48.2))); assertFalse(r.of(p(48.21))); assertTrue(r.near(p(48.21))); assertFalse(r.near(p(47.8))); assertFalse(Report(f, null, null, 0).near(p(48.2)))
+        assertTrue(Store.stillGood(1000, 1000 + 3 * 3600 - 1)); assertFalse(Store.stillGood(1000, 1000 + 3 * 3600)); assertFalse(Store.stillGood(0, 1_800_000_000))
+    }
+    @Test fun every_place_is_watched() {
+        val all = (1..12).map { Place("$it", "$it", it.toDouble(), 0.0, "AT") }; val (full, rest) = Jobs.split(all, all[9], listOf(all[10], all[0]))
+        assertEquals(10, full.size); assertEquals(listOf(all[8], all[11]), rest); assertTrue(all[9] in full && all[10] in full)
     }
 
     // Karte
