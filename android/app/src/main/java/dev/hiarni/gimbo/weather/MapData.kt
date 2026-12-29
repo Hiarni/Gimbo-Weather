@@ -36,7 +36,8 @@ object Atlas {
 class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val times: List<Long>, val fields: Map<String, Array<FloatArray>>) {
     fun covers(l: Double, t: Double, r: Double, b: Double) = l >= x0 - 1e-9 && r <= x1 + 1e-9 && t >= maxOf(y0, 0.0) - 1e-9 && b <= minOf(y1, 1.0) + 1e-9
     fun index(time: Long) = times.indices.minByOrNull { kotlin.math.abs(times[it] - time) } ?: 0
-    fun sample(f: FloatArray, x: Double, y: Double): Float {
+    fun sample(f: FloatArray, at: Double, y: Double): Float {
+        val x = at - Math.round(at - (x0 + x1) / 2) // über die Datumsgrenze hinweg dieselbe Welt
         val a = ((x - x0) / (x1 - x0) * (N - 1)).coerceIn(0.0, N - 1.001); val b = ((y - y0) / (y1 - y0) * (N - 1)).coerceIn(0.0, N - 1.001)
         val i = a.toInt(); val j = b.toInt(); val u = (a - i).toFloat(); val v = (b - j).toFloat()
         fun g(p: Int, q: Int) = f[q * N + p]
@@ -116,8 +117,8 @@ object Radar {
 
     fun dwdCovers(lat: Double, lon: Double) = lat in 46.2..55.5 && lon in 3.5..15.6
     fun timeline(past: List<Frame>, now: Long, dwd: Boolean): List<Frame> {
-        val last = past.lastOrNull()?.time ?: now
-        val near = if (dwd) (1..11).map { last + it * 600L }.filter { it > now - 600 && it < now + 6600 }.map { Frame(it, Sources.dwd(it), "DWD") } else emptyList()
+        val last = past.lastOrNull()?.time ?: (now / 600 * 600) // der DWD kennt nur volle zehn Minuten
+        val near = if (dwd) (1..11).map { last + it * 600L }.filter { it > now - 600 && it < now + 6600 }.map { Frame(it, Sources.dwd(it, now), "DWD") } else emptyList()
         val from = near.lastOrNull()?.time ?: maxOf(last, now)
         return past + near + (1..47).map { now / 3600 * 3600 + it * 3600L }.filter { it > from }.map { Frame(it, null, t("Modell", "Model")) }
     }

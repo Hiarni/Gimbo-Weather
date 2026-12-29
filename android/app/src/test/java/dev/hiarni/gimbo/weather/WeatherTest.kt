@@ -206,4 +206,14 @@ class WeatherTest {
         val u = Forecast(f.now, f.hours, f.days, emptyList(), 0, 0.0); val now = 20 * 3600L; fun w(a: Long, b: Long) = Warning("x", "Sturm", 2, a, b, "", "")
         assertEquals("bis 22:00", u.span(w(0, 22 * 3600), now)); assertEquals("Fr 12:00 bis Fr 22:00", u.span(w(36 * 3600, 46 * 3600), now))
     }
+
+    @Test fun a_new_dwd_run_is_loaded_again() {
+        val now = 1_798_459_200L; fun ids(n: Long) = Radar.timeline(emptyList(), n, true).filter { it.source != null }.associate { it.time to it.source!!.id }
+        val a = ids(now + 47); val b = ids(now + 47 + 5400); assertTrue(a.keys.all { it % 600 == 0L }); val both = a.keys intersect b.keys
+        assertTrue(both.isNotEmpty()); for (t in both) assertNotEquals(a[t], b[t]); assertEquals(a, ids(now + 100))
+    }
+    @Test fun grid_values_reach_across_the_date_line() {
+        val n = Grid.N; val row = FloatArray(n * n) { (it % n).toFloat() }; val g = Grid(-.1, .3, .1, .5, listOf(0L), emptyMap())
+        assertEquals(g.sample(row, -.05, .4), g.sample(row, .95, .4), 1e-4f); assertEquals(g.sample(row, .05, .4), g.sample(row, 1.05, .4), 1e-4f); assertTrue(g.sample(row, .95, .4) < g.sample(row, .05, .4))
+    }
 }

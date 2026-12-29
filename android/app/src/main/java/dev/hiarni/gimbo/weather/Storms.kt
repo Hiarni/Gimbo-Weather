@@ -37,7 +37,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -124,9 +128,11 @@ object Storms {
     fun draw(c: Canvas, m: MapState, s: Storm, i: Int, seconds: Float, still: Boolean) {
         val d = m.density; fun x(lon: Double) = m.sx(Mercator.x(lon))
         fun y(lat: Double) = m.sy(Mercator.y(lat))
-        for (r in s.cone) { val p = Path(); r.forEachIndexed { k, q -> if (k == 0) p.moveTo(x(q[0]), y(q[1])) else p.lineTo(x(q[0]), y(q[1])) }; p.close(); fill.color = 0x55FFFFFF; c.drawPath(p, fill); line.color = 0x99FFFFFF.toInt(); line.strokeWidth = d; line.pathEffect = null; c.drawPath(p, line) }
+        // Jeder Punkt in derselben Welt wie der vorige, sonst zieht ein Strich quer durchs Bild
+        fun near(prev: Float, lon: Double): Float { val v = x(lon); return v + (Math.round((prev - v) / m.world) * m.world).toFloat() }
+        for (r in s.cone) { val p = Path(); var last = 0f; r.forEachIndexed { k, q -> if (k == 0) { last = x(q[0]); p.moveTo(last, y(q[1])) } else { last = near(last, q[0]); p.lineTo(last, y(q[1])) } }; p.close(); fill.color = 0x55FFFFFF; c.drawPath(p, fill); line.color = 0x99FFFFFF.toInt(); line.strokeWidth = d; line.pathEffect = null; c.drawPath(p, line) }
         line.strokeWidth = 2.6f * d
-        for (k in 1 until s.track.size) { val a = s.track[k - 1]; val b = s.track[k]; line.color = if (b.forecast) -1 else color(b.cat); line.pathEffect = if (b.forecast) DashPathEffect(floatArrayOf(4 * d, 6 * d), 0f) else null; c.drawLine(x(a.lon), y(a.lat), x(b.lon), y(b.lat), line) }
+        for (k in 1 until s.track.size) { val a = s.track[k - 1]; val b = s.track[k]; line.color = if (b.forecast) -1 else color(b.cat); line.pathEffect = if (b.forecast) DashPathEffect(floatArrayOf(4 * d, 6 * d), 0f) else null; val from = x(a.lon); c.drawLine(from, y(a.lat), near(from, b.lon), y(b.lat), line) }
         line.pathEffect = null
         s.track.forEachIndexed { k, f -> fill.color = 0xC0061420.toInt(); c.drawCircle(x(f.lon), y(f.lat), (if (k <= i) 5f else 4f) * d, fill); fill.color = color(f.cat); c.drawCircle(x(f.lon), y(f.lat), (if (k <= i) 3.8f else 2.8f) * d, fill) }
         s.track.getOrNull(i)?.let { symbol(c, x(it.lon), y(it.lat), d, color(it.cat), if (still) 0f else seconds, it.lat < 0) }
@@ -146,13 +152,16 @@ object StormMemory { /** Sturmkarte bildfüllend offen: Leisten dunkel. */ var f
 fun StormScreen(bottom: Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var live by remember { mutableStateOf(StormMemory.live) }; var bad by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
-    LaunchedEffect(again) { if (live == null || nowSec() - StormMemory.at > 1800) { bad = false; val x = withContext(Dispatchers.IO) { runCatching { Storms.load() }.getOrNull() }; if (x == null) bad = live == null else { live = x; StormMemory.live = x; StormMemory.at = nowSec() } } }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(again) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
+        if (live == null || nowSec() - StormMemory.at > 1800) { val x = withContext(Dispatchers.IO) { runCatching { Storms.load() }.getOrNull() }; bad = x == null; if (x != null) { live = x; StormMemory.live = x; StormMemory.at = nowSec() } }
+        delay(if (bad) 120_000 else 600_000) } } }
     val archive by produceState(emptyList<Storm>()) { value = withContext(Dispatchers.IO) { runCatching { Storms.archive(ctx) }.getOrDefault(emptyList()) } }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val storm = picked?.let { id -> live?.firstOrNull { it.id == id } ?: archive.firstOrNull { it.id == id } }
     val full = storm != null && !LocalWide.current; DisposableEffect(full) { StormMemory.full = full; onDispose { StormMemory.full = false } }
     androidx.activity.compose.BackHandler(storm != null && !LocalWide.current) { picked = null }
-    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { again++ }) { picked = it } }
+    val active = live.orEmpty().filter { it.live }; val list = @Composable { mod: Modifier -> StormList(live, active, archive, bad, storm?.id, mod, bottom, { bad = false; again++ }) { picked = it } }
     if (LocalWide.current) Row(Modifier.fillMaxSize()) { list(Modifier.width(340.dp)); Box(Modifier.weight(1f)) { val s = storm ?: active.firstOrNull() ?: archive.firstOrNull(); if (s != null) key(s.id) { StormMap(s, bottom, null) } } }
     else if (storm != null) key(storm.id) { StormMap(storm, bottom) { picked = null } } else list(Modifier.fillMaxSize())
 }
@@ -164,6 +173,7 @@ private fun StormList(live: List<Storm>?, active: List<Storm>, archive: List<Sto
     LazyColumn(modifier.background(c.background).windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottom + 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         item { Text(t("Stürme", "Storms"), color = c.onSurface, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 6.dp, top = 12.dp)) }
         head(t("Jetzt aktiv", "Active now"))
+        if (bad && live != null) item { Text(t("Gerade nicht erreichbar, Stand ${stamp(StormMemory.at, nowSec(), java.util.TimeZone.getDefault().getOffset(StormMemory.at * 1000) / 1000)}.", "Currently unreachable, as of ${stamp(StormMemory.at, nowSec(), java.util.TimeZone.getDefault().getOffset(StormMemory.at * 1000) / 1000)}."), color = c.onSurfaceVariant, fontSize = 13.sp, modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = 6.dp, bottom = 8.dp)) }
         if (active.isEmpty()) item { Card(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
             Text(if (bad) t("Die Sturmdaten sind gerade nicht erreichbar.", "Storm data is currently unreachable.") else if (live == null) t("Wird geladen …", "Loading …") else t("Zurzeit gibt es weltweit keinen tropischen Wirbelsturm.", "There is currently no tropical cyclone anywhere in the world."), color = c.onSurface, fontSize = 15.sp, lineHeight = 21.sp)
             if (bad) { Spacer(Modifier.height(10.dp)); GimboPill(t("Nochmal versuchen", "Try again"), c.onSurface, retry) } } }
@@ -192,13 +202,15 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     val u = Units(Store.settings.value)
     var bad by remember { mutableStateOf(false) }
     val s by produceState(base) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Storms.detail(base) }.getOrNull() }; if (x == null) bad = true else value = x } }
-    var i by remember(s) { mutableIntStateOf(if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }) }
-    val a = s.track[i.coerceIn(s.track.indices)]
-    val m = remember { MapState(a.lat, a.lon, 4.6) }
-    LaunchedEffect(s) { m.go(a.lat, a.lon, m.z) }
-    val day = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).toLocalDate(); val fresh = nowSec() - a.time < 12 * 3600
+    // Gewählter Zeitpunkt und Ausschnitt überstehen das Drehen; −1 heißt: noch nichts gewählt
+    var pick by rememberSaveable { mutableIntStateOf(-1) }; var seen by rememberSaveable { mutableIntStateOf(0) }
+    val i = (if (pick >= 0) pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
+    val a = s.track[i]
+    val m = rememberSaveable(saver = androidx.compose.runtime.saveable.listSaver({ listOf(Mercator.lat(it.y), Mercator.lon(it.x), it.z) }, { MapState(it[0], it[1], it[2]) })) { MapState(a.lat, a.lon, 4.6) }
+    LaunchedEffect(s) { if (s.track.size > seen) { seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
+    val day = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).toLocalDate(); val fresh = nowSec() - a.time < 12 * 3600; val shot = minOf(day, LocalDate.now(ZoneOffset.UTC).minusDays(1))
     // Laufende Stürme im Wetterbild von jetzt, vergangene im Tagesfoto ihres Tages
-    val look = remember(day, fresh, a.forecast) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(minOf(day, LocalDate.now(ZoneOffset.UTC).minusDays(1)))) }
+    val look = remember(shot, fresh, a.forecast) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
     val still = !Store.settings.value.motion
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
         WeatherMap(m, MapLook(look, null), Modifier.fillMaxSize(), u, description = t("Zugbahn von ${s.name}", "Track of ${s.name}")) { c, st, time -> Storms.draw(c, st, s, i, time, still) }
@@ -222,10 +234,10 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
                     Store.places.value.getOrNull(Store.current.value)?.let { p -> Stat(Units(Store.settings.value).distance(Storms.km(a.lat, a.lon, p.lat, p.lon) * 1000), t("bis ${p.name}", "to ${p.name}")) }
                 }
                 val label = Instant.ofEpochSecond(a.time).atOffset(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern(t("d. MMMM yyyy, HH:mm", "MMMM d, yyyy, HH:mm"), words())) + " UTC"
-                if (s.track.size > 1) Slider(i.toFloat(), { i = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
+                if (s.track.size > 1) Slider(i.toFloat(), { pick = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(Storms.color(a.cat)), inactiveTrackColor = Color.White.copy(alpha = .22f)))
                 Text(label, color = Color.White, fontSize = 14.sp)
-                Text(if (bad) t("Die Zugbahn ist gerade nicht erreichbar.", "The track is currently unreachable.") else if (look[0].id.startsWith("photo")) t("Tagesfoto: NASA, ${day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, aufgenommen mittags. Bahn: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}", "Day photo: NASA, ${day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, taken around noon. Track: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}") else t("Satellit: EUMETSAT, NASA. Bahn und Kegel: GDACS", "Satellite: EUMETSAT, NASA. Track and cone: GDACS"), color = Color.White.copy(alpha = .62f), fontSize = 11.sp)
+                Text(if (bad) t("Die Zugbahn ist gerade nicht erreichbar.", "The track is currently unreachable.") else if (look[0].id.startsWith("photo")) t("Tagesfoto: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, aufgenommen mittags. Bahn: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}", "Day photo: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, taken around noon. Track: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}") else t("Satellit: EUMETSAT, NASA. Bahn und Kegel: GDACS", "Satellite: EUMETSAT, NASA. Track and cone: GDACS"), color = Color.White.copy(alpha = .62f), fontSize = 11.sp)
             }
         }
     }

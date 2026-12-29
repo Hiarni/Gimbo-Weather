@@ -35,8 +35,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -56,22 +60,26 @@ fun MapChip(text: String, on: Boolean, onChange: (Boolean) -> Unit) = Box(Modifi
 /** Die Karte merkt sich Ausschnitt und Daten, solange die App lebt. */
 object MapMemory { var state: MapState? = null; var place: String? = null; var grid: Grid? = null; var gridAt = 0L; var past: List<Frame> = emptyList(); var pastAt = 0L }
 
+/** Wartet, bis die App zu sehen ist: im Hintergrund wird weder abgespielt noch geladen. */
+suspend fun Lifecycle.seen() { currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) } }
+
 class Spot(val lat: Double, val lon: Double, val now: Now?, val failed: Boolean = false)
 
 @Composable
 fun MapScreen(bottom: Dp) {
     val s = Store.settings.value; val u = Units(s); val place = Store.places.value.getOrNull(Store.current.value)
     val m = remember { MapMemory.state ?: MapState(place?.lat ?: 48.0, place?.lon ?: 12.0, 5.4).also { MapMemory.state = it } }
-    LaunchedEffect(place?.id) { if (place != null && MapMemory.place != place.id) { MapMemory.place = place.id; m.go(place.lat, place.lon, 5.4) } }
+    val spotId = place?.run { "$id $lat $lon" }
+    LaunchedEffect(spotId) { if (place != null && MapMemory.place != spotId) { MapMemory.place = spotId; m.go(place.lat, place.lon, 5.4) } }
     val on = s.mapLayers.toSet(); val gridOn = on.any { it in setOf("wind", "temp", "press") }
     fun toggle(k: String, v: Boolean) = Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { if (it == k) v else it in x.mapLayers && !(v && k == "sat" && it == "photo") && !(v && k == "photo" && it == "sat") }) }
 
     var now by remember { mutableLongStateOf(nowSec()) }
-    var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (true) { now = nowSec()
+    var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; val life = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec()
         if (now - MapMemory.pastAt > 240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
-        delay(60_000) } }
-    val dwd by remember { derivedStateOf { Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
+        delay(60_000) } } }
+    val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
     val frames = remember(past, now / 600, dwd, radarOn) { if (radarOn) Radar.timeline(past, now, dwd) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
     // Gemerkt wird die Zeit, nicht die Nummer: neue Bilder schieben die Leiste sonst weiter
@@ -80,22 +88,25 @@ fun MapScreen(bottom: Dp) {
     val i = if (time == 0L || frames.isEmpty()) nowIndex else frames.indices.minBy { kotlin.math.abs(frames[it].time - time) }
     val frame = frames.getOrNull(i)
     val loop = if (radarOn) frames.indices.filter { frames[it].source != null } else frames.indices.toList().take(25)
-    LaunchedEffect(play, loop.size) { if (play && loop.isNotEmpty()) { var k = loop.indexOf(i).coerceAtLeast(0); val wait = when (s.mapSpeed) { "slow" -> 750L; "fast" -> 220L; else -> 420L }
-        while (true) { delay(if (k == loop.size - 1) wait * 3 else wait); k = (k + 1) % loop.size; m.await(frames.getOrNull(loop[k])?.source); time = frames[loop[k]].time } } }
+    val latest by rememberUpdatedState(Triple(frames, loop, i)) // beim Abspielen kommen neue Bilder dazu
+    LaunchedEffect(play, s.mapSpeed) { if (play) { val wait = when (s.mapSpeed) { "slow" -> 750L; "fast" -> 220L; else -> 420L }
+        while (true) { life.seen(); val (all, run, at) = latest; val k = run.indexOf(at).coerceAtLeast(0); delay(if (k == run.size - 1) wait * 3 else wait); if (run.isEmpty()) continue
+            val next = all[run[(k + 1) % run.size]]; m.await(next.source); time = next.time } } }
 
     // Modellgitter: laden, sobald gebraucht und der Ausschnitt länger als eine halbe Sekunde steht
     var grid by remember { mutableStateOf(MapMemory.grid) }; var gridBusy by remember { mutableStateOf(false) }; var gridBad by remember { mutableStateOf(false) }
     val needGrid = gridOn || (radarOn && frame != null && frame.source == null)
     LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600) {
-        if (!needGrid) return@LaunchedEffect
+        if (!needGrid) { gridBad = false; return@LaunchedEffect }
         delay(600); if (m.w == 0f) return@LaunchedEffect
         val hw = m.w / m.world / 2; val hh = m.h / m.world / 2; val g = grid
         val fine = g != null && g.x1 - g.x0 < hw * 2 * 3.2
-        if (g != null && fine && nowSec() - MapMemory.gridAt < 3600 && g.covers(m.x - hw, m.y - hh, m.x + hw, m.y + hh)) return@LaunchedEffect
-        gridBusy = true; gridBad = false
-        val rw = (hw * 1.45).coerceAtMost(.5); val x = withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() }
-        if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec() } else gridBad = true
-        gridBusy = false
+        if (g != null && fine && nowSec() - MapMemory.gridAt < 3600 && g.covers(m.x - hw, m.y - hh, m.x + hw, m.y + hh)) { gridBad = false; return@LaunchedEffect }
+        val rw = (hw * 1.45).coerceAtMost(.5)
+        while (true) { life.seen(); gridBusy = true
+            val x = try { withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() } } finally { gridBusy = false }
+            gridBad = x == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); break }
+            delay(30_000) }
     }
     var spot by remember { mutableStateOf<Spot?>(null) }
     LaunchedEffect(spot?.lat, spot?.lon) { val q = spot ?: return@LaunchedEffect; if (q.now != null) return@LaunchedEffect
@@ -108,6 +119,8 @@ fun MapScreen(bottom: Dp) {
         WeatherMap(m, MapLook(base, frame?.source?.takeIf { radarOn }, if (play && radarOn) loop.indexOf(i).coerceAtLeast(0).let { loop.drop(it + 1) + loop.take(it) }.mapNotNull { frames[it].source } else emptyList(), useGrid, frame?.time ?: now, "wind" in on, "temp" in on, "press" in on, radarOn && frame?.source == null, flash = if ("flash" in on) flash else null), Modifier.fillMaxSize(), u, mark = place,
             description = t("Wetterkarte. Tippen zeigt die Werte an einer Stelle.", "Weather map. Tap for the values at a spot."), onTap = { a, b -> spot = if (spot != null) null else Spot(a, b, null) })
         val low = isLow()
+        // Alle Zeiten auf der Karte gehören zum gewählten Ort, ohne Ort zum Handy
+        val zone = Store.reports[place?.id]?.forecast; fun at(x: Long) = stamp(x, now, zone?.off(x) ?: (java.util.TimeZone.getDefault().getOffset(x * 1000L) / 1000))
         TopShade()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(bottom = bottom)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -125,8 +138,7 @@ fun MapScreen(bottom: Dp) {
                 if (radarOn || gridOn) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable { play = !play; if (play && time == 0L && loop.isNotEmpty()) time = frames[loop.first()].time }, Alignment.Center) { Icon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (play) t("Anhalten", "Pause") else t("Abspielen", "Play"), tint = Color.White) }
                     Column(Modifier.weight(1f)) {
-                        val f = Store.reports[place?.id]?.forecast; val off = f?.offset ?: (java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)
-                        val label = frame?.let { stamp(it.time, now, off) }.orEmpty(); val origin = frame?.origin.orEmpty()
+                        val label = frame?.let { at(it.time) }.orEmpty(); val origin = frame?.origin.orEmpty()
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             Text(when { frame == null -> ""; frame.time > now + 300 -> t("Vorhersage, $origin", "Forecast, $origin"); radarOn -> origin; else -> t("Jetzt, $origin", "Now, $origin") }, color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
@@ -138,9 +150,9 @@ fun MapScreen(bottom: Dp) {
                 }
                 if (!low) {
                     if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E), listOf(t("Leicht", "Light"), t("Mäßig", "Moderate"), t("Stark", "Heavy")))
-                    if ("flash" in on) Text(t("Blitze um ${stamp(Sources.flashTime(now), now, offsetNow())}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${stamp(Sources.flashTime(now), now, offsetNow())}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
+                    if ("flash" in on) Text(t("Blitze um ${at(Sources.flashTime(now))}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${at(Sources.flashTime(now))}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
                     if ("temp" in on) Legend(listOf(0xFF7B4FC9, 0xFF3D6BE0, 0xFF4FC3E8, 0xFF5FCF8C, 0xFFF4D35E, 0xFFF08A3C, 0xFFD43D4F), listOf(u.temp(-30.0), u.temp(0.0), u.temp(38.0)))
-                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA, ${stamp(Sources.satTime(now), now, java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)}", "Satellite: EUMETSAT, NASA, ${stamp(Sources.satTime(now), now, java.util.TimeZone.getDefault().getOffset(now * 1000L) / 1000)}") else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
+                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA, ${at(Sources.satTime(now))}", "Satellite: EUMETSAT, NASA, ${at(Sources.satTime(now))}") else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
                     if (credit.isNotEmpty()) Text(credit,
                         color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
                 }
@@ -148,8 +160,6 @@ fun MapScreen(bottom: Dp) {
         }
     }
 }
-
-private fun offsetNow() = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000
 
 /** Dunkler Verlauf unter der Statusleiste, damit Uhr und Symbole auch über hellen Wolken lesbar sind. */
 @Composable

@@ -72,8 +72,8 @@ object Sources {
         for (i in p.indices) { val a = p[i] ushr 24; if (a > 40) { val g = p[i] shr 8 and 255; p[i] = if (g > 200) 0xE6FFE45C.toInt() else if (g > 120) 0xF0FFA63D.toInt() else 0xFFFF5A5A.toInt() } else p[i] = 0 }
         return Bitmap.createBitmap(p, b.width, b.height, Bitmap.Config.ARGB_8888) }
 
-    /** Radarvorhersage des DWD bis zwei Stunden, ohne die graue Fläche außerhalb der Reichweite. */
-    fun dwd(time: Long) = TileSource("dwd$time", 4, 9, 512, ::noFrame) { z, x, y ->
+    /** Radarvorhersage des DWD bis zwei Stunden, alle zehn Minuten neu gerechnet (darum der Stand in der Kennung), ohne die graue Fläche außerhalb der Reichweite. */
+    fun dwd(time: Long, now: Long = nowSec()) = TileSource("dwd$time-${now / 600}", 4, 9, 512, ::noFrame) { z, x, y ->
         wms("https://maps.dwd.de/geoserver/dwd/wms", "dwd:Niederschlagsradar", z, x, y, 512, "image/png", iso(time)) + "&transparent=true"
     }
 
@@ -115,10 +115,11 @@ object Tiles {
         val mb = (ram / 20 / 1048576).coerceIn(90, 330).toInt(); ground.resize(mb / 3 shl 20); radar.resize(mb * 2 / 3 shl 20)
         dir = File(ctx.cacheDir, "tiles").apply { mkdirs() }
         repeat(6) { Thread({ work() }, "tiles$it").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start() }
-        Thread { trim(120L * 1024 * 1024) }.start()
+        Thread { trim(LIMIT) }.start()
     }
 
-    private fun trim(max: Long) { var sum = 0L; for (f in dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }) { sum += f.length(); if (sum > max || System.currentTimeMillis() - f.lastModified() > 3 * 86400_000L) f.delete() } }
+    private const val LIMIT = 120L * 1024 * 1024; private val saved = java.util.concurrent.atomic.AtomicInteger()
+    @Synchronized private fun trim(max: Long) { var sum = 0L; for (f in dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }) { sum += f.length(); if (sum > max || System.currentTimeMillis() - f.lastModified() > 3 * 86400_000L) f.delete() } }
     fun clear() { ground.evictAll(); radar.evictAll(); failed.clear(); dir.listFiles()?.forEach { it.delete() }; version++ }
     /** App im Hintergrund oder Speicher knapp. */
     fun trimMemory() { radar.evictAll(); ground.trimToSize(ground.maxSize() / 3) }
@@ -148,7 +149,7 @@ object Tiles {
         val data = if (f.exists()) f.readBytes() else load(j)
         val b = BitmapFactory.decodeByteArray(data, 0, data.size)
         if (b == null) { f.delete(); error("kein Bild") }
-        if (!f.exists()) { val tmp = File(dir, f.name + "." + Thread.currentThread().id); tmp.writeBytes(data); tmp.renameTo(f) }
+        if (!f.exists()) { val tmp = File(dir, f.name + "." + Thread.currentThread().id); tmp.writeBytes(data); tmp.renameTo(f); if (saved.incrementAndGet() % 400 == 0) trim(LIMIT) }
         memory(j.key).put(j.key, j.clean?.invoke(b) ?: b); failed.remove(j.key)
     }
 
