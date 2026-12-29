@@ -74,8 +74,8 @@ class ExtraTest {
     }
 
     @Test fun film_steps_and_sources() {
-        val now = isoSec("2026-12-29T12:07:00Z"); val t = Sources.filmTimes(15.0, now); assertEquals(19, t.size); assertEquals(isoSec("2026-12-29T11:20:00Z"), t.last()); assertTrue(t.all { it % 1200 == 0L }); assertEquals(6 * 3600L, t.last() - t.first())
-        assertEquals(isoSec("2026-12-29T09:20:00Z"), Sources.filmEnd(-80.0, now)); assertEquals(isoSec("2026-12-29T10:40:00Z"), Sources.filmEnd(140.0, now))
+        val now = isoSec("2026-12-29T12:07:00Z"); val t = Sources.filmTimes(Sources.filmLag(15.0), now); assertEquals(19, t.size); assertEquals(isoSec("2026-12-29T11:20:00Z"), t.last()); assertTrue(t.all { it % 1200 == 0L }); assertEquals(6 * 3600L, t.last() - t.first())
+        Sources.filmTimes(Sources.filmLag(-80.0), now).let { assertEquals(10, it.size); assertTrue(now - it.last() in 9000..11400) }; Sources.filmTimes(Sources.filmLag(140.0), now).let { assertTrue(now - it.last() in 4200..6600) }
         val s = Sources.film(t.last()); assertTrue(s.url(5, 17, 11).contains("eumetsat")); assertTrue(s.url(5, 9, 11).contains("GOES-East") && s.url(5, 9, 11).contains("/2026-12-29T11:20:00Z/")); assertTrue(s.url(5, 28, 12).contains("Himawari"))
     }
 

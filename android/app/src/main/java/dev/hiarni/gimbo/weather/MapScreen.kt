@@ -72,7 +72,9 @@ fun MapScreen(bottom: Dp) {
     val spotId = place?.run { "$id $lat $lon" }
     LaunchedEffect(spotId) { if (place != null && MapMemory.place != spotId) { MapMemory.place = spotId; m.go(place.lat, place.lon, 5.4) } }
     val on = s.mapLayers.toSet(); val gridOn = on.any { it in setOf("wind", "temp", "press") }
-    fun toggle(k: String, v: Boolean) = Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { if (it == k) v else it in x.mapLayers && !(v && k == "sat" && it == "photo") && !(v && k == "photo" && it == "sat") }) }
+    // Gemerkt wird die Zeit, nicht die Nummer: neue Bilder schieben die Leiste sonst weiter
+    var time by rememberSaveable { mutableLongStateOf(0L) }; var play by rememberSaveable { mutableStateOf(false) }
+    fun toggle(k: String, v: Boolean) { if (k == "radar" || k == "sat" || k == "photo") { time = 0; play = false }; Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { if (it == k) v else it in x.mapLayers && !(v && k == "sat" && it == "photo") && !(v && k == "photo" && it == "sat") }) } }
 
     var now by remember { mutableLongStateOf(nowSec()) }
     var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; val life = LocalLifecycleOwner.current.lifecycle
@@ -81,13 +83,14 @@ fun MapScreen(bottom: Dp) {
         delay(60_000) } } }
     val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
-    val frames = remember(past, now / 600, dwd, radarOn) { if (radarOn) Radar.timeline(past, now, dwd) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
-    // Gemerkt wird die Zeit, nicht die Nummer: neue Bilder schieben die Leiste sonst weiter
-    var time by rememberSaveable { mutableLongStateOf(0L) }; var play by rememberSaveable { mutableStateOf(false) }
+    // Satellit allein: die Zeitleiste zeigt die Wolken der letzten Stunden
+    val film = !radarOn && !gridOn && "sat" in on
+    val lag by remember { derivedStateOf { val h = if (m.w > 0) (m.w / m.world / 2).coerceAtMost(.5) else .0; listOf(-h, .0, h).maxOf { Sources.filmLag((Mercator.lon(m.x + it) + 540) % 360 - 180) } } }
+    val frames = remember(past, now / 600, dwd, radarOn, film, lag) { if (film) Sources.filmTimes(lag, now).map { Frame(it, Sources.film(it), t("Wolken der letzten sechs Stunden", "Clouds of the last six hours")) } else if (radarOn) Radar.timeline(past, now, dwd) else (0..47).map { Frame(now / 3600 * 3600 + it * 3600L, null, t("Modell", "Model")) } }
     val nowIndex = frames.indexOfLast { it.time <= now }.coerceAtLeast(0)
     val i = if (time == 0L || frames.isEmpty()) nowIndex else frames.indices.minBy { kotlin.math.abs(frames[it].time - time) }
     val frame = frames.getOrNull(i)
-    val loop = if (radarOn) frames.indices.filter { frames[it].source != null } else frames.indices.toList().take(25)
+    val loop = if (radarOn || film) frames.indices.filter { frames[it].source != null } else frames.indices.toList().take(25)
     val latest by rememberUpdatedState(Triple(frames, loop, i)) // beim Abspielen kommen neue Bilder dazu
     LaunchedEffect(play, s.mapSpeed) { if (play) { val wait = when (s.mapSpeed) { "slow" -> 750L; "fast" -> 220L; else -> 420L }
         while (true) { life.seen(); val (all, run, at) = latest; val k = run.indexOf(at).coerceAtLeast(0); delay(if (k == run.size - 1) wait * 3 else wait); if (run.isEmpty()) continue
@@ -113,10 +116,10 @@ fun MapScreen(bottom: Dp) {
         val r = withContext(Dispatchers.IO) { runCatching { Net.point(q.lat, q.lon) }.getOrNull() }; if (spot === q) spot = Spot(q.lat, q.lon, r, r == null) }
 
     val sat = remember(now / 600) { Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
-    val base = if ("photo" in on) listOf(photo) else if ("sat" in on) listOf(sat) else emptyList()
+    val base = if ("photo" in on) listOf(photo) else if ("sat" in on) listOfNotNull(sat, frame?.source?.takeIf { film && (play || i < frames.size - 1) }) else emptyList()
     val useGrid = grid.takeIf { needGrid }
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
-        WeatherMap(m, MapLook(base, frame?.source?.takeIf { radarOn }, if (play && radarOn) loop.indexOf(i).coerceAtLeast(0).let { loop.drop(it + 1) + loop.take(it) }.mapNotNull { frames[it].source } else emptyList(), useGrid, frame?.time ?: now, "wind" in on, "temp" in on, "press" in on, radarOn && frame?.source == null, flash = if ("flash" in on) flash else null), Modifier.fillMaxSize(), u, mark = place,
+        WeatherMap(m, MapLook(base, frame?.source?.takeIf { radarOn }, if (play && (radarOn || film)) loop.indexOf(i).coerceAtLeast(0).let { loop.drop(it + 1) + loop.take(it) }.mapNotNull { frames[it].source } else emptyList(), useGrid, frame?.time ?: now, "wind" in on, "temp" in on, "press" in on, radarOn && frame?.source == null, flash = if ("flash" in on) flash else null), Modifier.fillMaxSize(), u, mark = place,
             description = t("Wetterkarte. Tippen zeigt die Werte an einer Stelle.", "Weather map. Tap for the values at a spot."), onTap = { a, b -> spot = if (spot != null) null else Spot(a, b, null) })
         val low = isLow()
         // Alle Zeiten auf der Karte gehören zum gewählten Ort, ohne Ort zum Handy
@@ -135,13 +138,13 @@ fun MapScreen(bottom: Dp) {
                 }
             }
             if (on.isNotEmpty()) Column(Modifier.padding(12.dp).align(Alignment.CenterHorizontally).widthIn(max = 640.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MapPanel).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
-                if (radarOn || gridOn) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (radarOn || gridOn || film) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable { play = !play; if (play && time == 0L && loop.isNotEmpty()) time = frames[loop.first()].time }, Alignment.Center) { Icon(if (play) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (play) t("Anhalten", "Pause") else t("Abspielen", "Play"), tint = Color.White) }
                     Column(Modifier.weight(1f)) {
-                        val label = frame?.let { at(it.time) }.orEmpty(); val origin = frame?.origin.orEmpty()
+                        val label = frame?.let { at(if (film && !play && i == frames.size - 1) Sources.satTime(now) else it.time) }.orEmpty(); val origin = frame?.origin.orEmpty()
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(when { frame == null -> ""; frame.time > now + 300 -> t("Vorhersage, $origin", "Forecast, $origin"); radarOn -> origin; else -> t("Jetzt, $origin", "Now, $origin") }, color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
+                            Text(when { frame == null -> ""; film -> origin; frame.time > now + 300 -> t("Vorhersage, $origin", "Forecast, $origin"); radarOn -> origin; else -> t("Jetzt, $origin", "Now, $origin") }, color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
                         }
                         if (frames.size > 1) Slider(i.toFloat(), { play = false; time = frames[it.roundToInt().coerceIn(frames.indices)].time }, valueRange = 0f..(frames.size - 1f), modifier = Modifier.height(32.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
                             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF8FD3F0), inactiveTrackColor = Color.White.copy(alpha = .22f)))
@@ -152,9 +155,9 @@ fun MapScreen(bottom: Dp) {
                     if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E), listOf(t("Leicht", "Light"), t("Mäßig", "Moderate"), t("Stark", "Heavy")))
                     if ("flash" in on) Text(t("Blitze um ${at(Sources.flashTime(now))}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${at(Sources.flashTime(now))}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
                     if ("temp" in on) Legend(listOf(0xFF7B4FC9, 0xFF3D6BE0, 0xFF4FC3E8, 0xFF5FCF8C, 0xFFF4D35E, 0xFFF08A3C, 0xFFD43D4F), listOf(u.temp(-30.0), u.temp(0.0), u.temp(38.0)))
-                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA, ${at(Sources.satTime(now))}", "Satellite: EUMETSAT, NASA, ${at(Sources.satTime(now))}") else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
-                    if (credit.isNotEmpty()) Text(credit,
-                        color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
+                    val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if ("sat" in on) t("Satellit: EUMETSAT, NASA", "Satellite: EUMETSAT, NASA") + if (film) "" else ", ${at(Sources.satTime(now))}" else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
+                    if (credit.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Text(credit, color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 12.dp, top = 6.dp))
+                        if (radarOn && !gridOn && "sat" in on) Text(t("Wolkenfilm", "Cloud film"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { toggle("radar", false); time = 1; play = true }.padding(horizontal = 12.dp, vertical = 12.dp)) }
                 }
             }
         }

@@ -52,13 +52,13 @@ object Sources {
             }
         }
     }
-    /** Letztes Bild des Wolkenfilms: Amerika liefert ältere Bilder erst nach gut zwei Stunden, Ostasien nach einer. */
-    fun filmEnd(lon: Double, now: Long = nowSec()) = (now - when { lon in -30.0..67.5 -> 35 * 60; lon < -30 -> 150 * 60; else -> 70 * 60 }) / 1200 * 1200
-    /** Sechs Stunden in Schritten von 20 Minuten. */
-    fun filmTimes(lon: Double, now: Long = nowSec()) = filmEnd(lon, now).let { e -> (18 downTo 0).map { e - it * 1200L } }
+    /** So alt ist das letzte Bild des Wolkenfilms: Amerika liefert ältere Bilder erst nach gut zwei Stunden, Ostasien nach einer. */
+    fun filmLag(lon: Double) = when { lon in -30.0..67.5 -> 35 * 60L; lon < -30 -> 150 * 60L; else -> 70 * 60L }
+    /** Sechs Stunden, in Europa alle 20 Minuten, sonst alle 40: dort sind die Bilder zehnmal so groß. */
+    fun filmTimes(lag: Long, now: Long = nowSec()): List<Long> { val step = if (lag == 35 * 60L) 1200L else 2400L; val e = (now - lag) / step * step; return (21600 / step downTo 0L).map { e - it * step } }
     /** Ein Bild des Wolkenfilms, eine Stufe gröber als das stehende, damit alle in den Speicher passen. */
     fun film(time: Long): TileSource { val gibs = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best"; val at = iso(time)
-        return TileSource("film$time", 4, 7, 256, coarse = -1.0) { z, x, y ->
+        return TileSource("film$time", 4, 6, 256, coarse = -1.0) { z, x, y ->
             val lon = (x + .5) / (1 shl z) * 360 - 180
             when {
                 lon in -30.0..67.5 -> wms("https://view.eumetsat.int/geoserver/wms", "mtg_fd:rgb_geocolour", z, x, y, 256, "image/jpeg", at)
@@ -141,6 +141,9 @@ object Tiles {
     fun size() = dir.listFiles().orEmpty().sumOf { it.length() }
 
     fun get(s: TileSource, z: Int, x: Int, y: Int): Bitmap? = "${s.id}/$z/$x/$y".let { memory(it).get(it) }
+
+    /** Geladen oder vorerst nicht zu haben. */
+    fun settled(s: TileSource, z: Int, x: Int, y: Int) = "${s.id}/$z/$x/$y".let { memory(it).get(it) != null || failed.containsKey(it) }
 
     /** Neue Wunschliste eines Bildes, wichtigste zuerst. */
     fun want(list: List<Pair<TileSource, IntArray>>) {

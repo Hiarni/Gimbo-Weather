@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="radar" android:enabled="true" android:icon="@drawable/sc_radar" android:shortcutShortLabel="@string/sc_radar">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.hiarni.gimbo.weather" android:targetClass="dev.hiarni.gimbo.weather.MainActivity"><extra android:name="tab" android:value="radar" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="route" android:enabled="true" android:icon="@drawable/sc_route" android:shortcutShortLabel="@string/sc_route">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.hiarni.gimbo.weather" android:targetClass="dev.hiarni.gimbo.weather.MainActivity"><extra android:name="tab" android:value="route" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="storms" android:enabled="true" android:icon="@drawable/sc_storms" android:shortcutShortLabel="@string/sc_storms">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.hiarni.gimbo.weather" android:targetClass="dev.hiarni.gimbo.weather.MainActivity"><extra android:name="tab" android:value="storms" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="places" android:enabled="true" android:icon="@drawable/sc_places" android:shortcutShortLabel="@string/sc_places">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.hiarni.gimbo.weather" android:targetClass="dev.hiarni.gimbo.weather.MainActivity"><extra android:name="tab" android:value="places" /></intent>
+    </shortcut>
+</shortcuts>

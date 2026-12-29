@@ -156,8 +156,10 @@ private fun SonderHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, 
                         if (!more) Painted(daysText(f, time, 5, look.units), Modifier.widthIn(max = 460.dp).fillMaxWidth().aspectRatio(320 / 108f)) { c, w, h -> Draw.five(c, w, h, f, time, look) }
                         Text(f.rainText(time), fontFamily = Jost, fontSize = 19.sp, style = Halo, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
                         Text(status(p, r, time), fontSize = 12.sp, style = Halo, textAlign = TextAlign.Center, color = Color.White.copy(alpha = .85f))
-                        Row(Modifier.padding(top = 10.dp).clip(CircleShape).background(Color.White.copy(alpha = .16f)).clickable { more = !more }.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                            Text(if (more) t("Weniger", "Less") else t("Alles anzeigen", "Show everything"), fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = .16f)).clickable { more = !more }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                                Text(if (more) t("Weniger", "Less") else t("Alles anzeigen", "Show everything"), fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+                            ShareButton(p, r, time, Color.White) }
                     } }
                     if (wide) Row(Modifier.widthIn(max = 1000.dp).heightIn(min = room - bottom - 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.Center) { top() }; Box(Modifier.weight(1f), Alignment.Center) { low5() } }
                     // Oben der Bogen, unten die Tage, dazwischen freie Landschaft
@@ -186,7 +188,7 @@ private fun CardsHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit) {
             Box(Modifier.fillMaxWidth(), Alignment.Center) { ArcLine(f, time, peek, look.units, c.onSurface) { peek = it } }
         }
         Spacer(Modifier.height(10.dp)); Details(p, r, time, false, look)
-        Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp), textAlign = TextAlign.Center)
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp); ShareButton(p, r, time, c.onSurface) }
     }
 }
 
@@ -216,7 +218,7 @@ private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, ope
                     Text(look.units.temp(n.temp), color = c.onSurface, fontFamily = Jost, fontSize = 54.sp)
                 }
                 Warned(r, time, false); FlashLine(r, time, false); Spacer(Modifier.height(10.dp)); Details(p, r, time, false, look)
-                Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp), textAlign = TextAlign.Center)
+                Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Text(status(p, r, time), color = c.onSurfaceVariant, fontSize = 12.sp); ShareButton(p, r, time, c.onSurface) }
             }
         }
     }

@@ -10,4 +10,11 @@
     <string name="widget_wind">Wind rose</string>
     <string name="widget_line">Rain and warnings</string>
     <string name="widget_month">Month</string>
+    <string name="tile">Weather</string>
+    <string name="paper">Weather landscape</string>
+    <string name="paper_text">Follows time of day and weather at your place</string>
+    <string name="sc_radar">Radar</string>
+    <string name="sc_route">Route weather</string>
+    <string name="sc_storms">Storms</string>
+    <string name="sc_places">Places</string>
 </resources>

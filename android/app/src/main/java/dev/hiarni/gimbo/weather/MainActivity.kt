@@ -94,15 +94,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Main(wish: MutableState<Intent?>) {
     val s = Store.settings.value; val empty = Store.places.value.isEmpty()
-    var tab by rememberSaveable { mutableStateOf("home") }; var sheet by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf("home") }; var sheet by rememberSaveable { mutableStateOf(false) }; var route by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(wish.value) { val i = wish.value ?: return@LaunchedEffect; wish.value = null
-        i.getStringExtra("tab")?.takeIf { it in listOf("home", "map", "storms", "settings") }?.let { tab = it; sheet = false }
+        i.getStringExtra("tab")?.takeIf { it in listOf("home", "map", "storms", "settings") }?.let { tab = it; sheet = false; route = false }
+        when (i.getStringExtra("tab")) { "radar" -> { Store.update { x -> x.copy(mapLayers = Settings.LAYERS.filter { it == "radar" || it in x.mapLayers }) }; tab = "map"; sheet = false; route = false }; "route" -> route = true; "places" -> { route = false; sheet = true } }
         i.getStringExtra("place")?.takeIf { it.isNotEmpty() }?.let { id -> Store.places.value.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let(Store::select) } }
     val size = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize; val d = LocalDensity.current.density
     val wide = size.width / d >= 840 || (size.height / d < 480 && size.width / d >= 600)
     val glass = (tab == "home" && s.style == "sonder") || tab == "map" || (tab == "storms" && StormMemory.full)
     val view = LocalView.current; val dark = isDark(); val window = LocalActivity.current?.window
-    val lightIcons = dark || empty || (!sheet && ((tab == "home" && s.style != "cards") || tab == "map" || (tab == "storms" && StormMemory.full)))
+    val lightIcons = dark || empty || (!sheet && !route && ((tab == "home" && s.style != "cards") || tab == "map" || (tab == "storms" && StormMemory.full)))
     SideEffect { if (window != null) WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !lightIcons; isAppearanceLightNavigationBars = !lightIcons } }
     BackHandler(sheet || (tab != "home" && !empty)) { if (sheet) sheet = false else tab = "home" }
     Ask()
@@ -116,7 +117,8 @@ private fun Main(wish: MutableState<Intent?>) {
                 }
             }
             if (!wide) Box(Modifier.align(Alignment.BottomCenter)) { Bar(tab, false, glass) { tab = it; sheet = false } }
-            if (sheet) Places { sheet = false }
+            if (sheet) Places({ sheet = false }) { route = true }
+            if (route) RouteScreen { route = false }
         }
     }
 }
@@ -171,7 +173,7 @@ private fun Welcome() {
 
 /** Suchfeld mit Treffern und „Mein Standort“. */
 @Composable
-private fun Finder(glass: Boolean, done: () -> Unit) {
+fun Finder(glass: Boolean, /** Statt den Ort zu speichern; dann stehen vor der Suche die gemerkten Orte da. */ pick: ((Place) -> Unit)? = null, done: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ink = if (glass) Color.White else c.onSurface; val panel = if (glass) Color(0xB3061A24) else c.surface
     val field = rememberTextFieldState(); val q = field.text.toString(); var hits by remember { mutableStateOf<List<Place>?>(null) }; var bad by remember { mutableStateOf(false) }
     val (busy, locate) = rememberLocate(done)
@@ -184,15 +186,16 @@ private fun Finder(glass: Boolean, done: () -> Unit) {
         if (q.isNotEmpty()) Box(Modifier.size(48.dp).clip(CircleShape).clickable { field.clearText() }, Alignment.Center) { Icon(Ic.Close, t("Leeren", "Clear"), tint = ink.copy(alpha = .8f)) }
     }
     val list = hits
-    if (list == null) Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(panel).clickable(enabled = !busy, onClick = locate).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (list == null && pick != null) LazyColumn(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(20.dp)).background(panel)) { itemsIndexed(Store.places.value) { _, p -> Row(Modifier.fillMaxWidth().clickable { pick(p) }.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { if (p.gps) Icon(Icons.Rounded.MyLocation, t("Mein Standort", "My location"), tint = c.primary, modifier = Modifier.padding(end = 8.dp).size(16.dp)); Text(p.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium) } } }
+    else if (list == null) Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(panel).clickable(enabled = !busy, onClick = locate).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.MyLocation, null, tint = ink); Column(Modifier.padding(start = 14.dp)) { Text(if (busy) t("Standort wird gesucht …", "Finding location …") else t("Mein Standort", "My location"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); Text(t("Nur ungefähr und nur bei geöffneter App", "Approximate only, and only while the app is open"), color = ink.copy(alpha = .75f), fontSize = 13.sp) } }
     else if (list.isEmpty()) Text(if (bad) t("Keine Verbindung", "No connection") else t("Nichts gefunden", "Nothing found"), color = ink, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
     else LazyColumn(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(20.dp)).background(panel)) { itemsIndexed(list) { _, p ->
-        Column(Modifier.fillMaxWidth().clickable { Store.add(p); field.clearText(); done() }.padding(horizontal = 18.dp, vertical = 12.dp)) { Text(p.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); if (p.region.isNotBlank()) Text(p.region, color = ink.copy(alpha = .75f), fontSize = 13.sp) } } }
+        Column(Modifier.fillMaxWidth().clickable { if (pick != null) pick(p) else { Store.add(p); field.clearText(); done() } }.padding(horizontal = 18.dp, vertical = 12.dp)) { Text(p.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); if (p.region.isNotBlank()) Text(p.region, color = ink.copy(alpha = .75f), fontSize = 13.sp) } } }
 }
 
 @Composable
-private fun Places(close: () -> Unit) {
+private fun Places(close: () -> Unit, openRoute: () -> Unit) {
     val c = MaterialTheme.colorScheme; var edit by remember { mutableStateOf(false) }; var add by remember { mutableStateOf(false) }; var travel by remember { mutableStateOf(false) }; val u = Units(Store.settings.value)
     BackHandler(add || edit) { add = false; edit = false }
     Column(Modifier.fillMaxSize().background(c.background).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { }.windowInsetsPadding(WindowInsets.safeBars.union(WindowInsets.ime)).padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -213,6 +216,7 @@ private fun Places(close: () -> Unit) {
                         else if (n != null) { Painted("", Modifier.size(34.dp)) { g, w, _ -> Draw.icon(g, Kind.of(n.code), n.day, 0f, 0f, w, k) }; Text(u.temp(n.temp), color = c.onSurface, fontFamily = Jost, fontSize = 30.sp, modifier = Modifier.padding(start = 10.dp, end = 6.dp)) }
                     } } }
                 if (list.size > 1) GimboButton(t("Reiseansicht: Orte vergleichen", "Travel view: compare places"), Modifier.fillMaxWidth().padding(top = 12.dp), primary = false) { travel = true }
+                GimboButton(t("Routenwetter", "Route weather"), Modifier.fillMaxWidth().padding(top = 12.dp), primary = false, onClick = openRoute)
                 GimboButton(t("Ort hinzufügen", "Add place"), Modifier.fillMaxWidth().padding(vertical = 12.dp)) { add = true }
             }
         }

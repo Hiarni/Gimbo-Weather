@@ -9,4 +9,11 @@
     <string name="widget_wind">Windrose</string>
     <string name="widget_line">Regen und Warnungen</string>
     <string name="widget_month">Monat</string>
+    <string name="tile">Wetter</string>
+    <string name="paper">Wetterlandschaft</string>
+    <string name="paper_text">Folgt Uhrzeit und Wetter an deinem Ort</string>
+    <string name="sc_radar">Radar</string>
+    <string name="sc_route">Routenwetter</string>
+    <string name="sc_storms">Stürme</string>
+    <string name="sc_places">Orte</string>
 </resources>

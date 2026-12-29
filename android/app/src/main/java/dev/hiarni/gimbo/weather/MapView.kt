@@ -57,6 +57,9 @@ class MapState(lat: Double, lon: Double, zoom: Double) {
     fun my(py: Float) = y + (py - h / 2) / world
     fun go(lat: Double, lon: Double, zoom: Double = z) { x = Mercator.x(lon); y = Mercator.y(lat); z = zoom; clamp() }
     fun zoomBy(f: Double, px: Float = w / 2, py: Float = h / 2) { val a = mx(px); val b = my(py); z = (z + ln(f) / ln(2.0)).coerceIn(2.0, 10.0); x = a - (px - w / 2) / world; y = b - (py - h / 2) / world; clamp() }
+    /** Ausschnitt so wählen, dass beide Ecken mit Rand hineinpassen; Orte beiderseits der Datumsgrenze auf dem kurzen Weg. */
+    fun fit(points: List<Pair<Double, Double>>) { if (points.isEmpty() || w <= 0) return; val a = Mercator.x(points[0].second); val xs = points.map { Mercator.x(it.second).let { v -> if (v - a > .5) v - 1 else if (v - a < -.5) v + 1 else v } }; val ys = points.map { Mercator.y(it.first) }
+        x = (xs.min() + xs.max()) / 2; y = (ys.min() + ys.max()) / 2; z = min(ln(w * .8 / ((xs.max() - xs.min()).coerceAtLeast(1e-6) * 256 * density)), ln(h * .74 / ((ys.max() - ys.min()).coerceAtLeast(1e-6) * 256 * density))).div(ln(2.0)).coerceIn(2.0, 9.0); clamp() }
     fun pan(dx: Float, dy: Float) { x -= dx / world; y -= dy / world; clamp() }
     fun clamp() { x = ((x % 1) + 1) % 1; val e = if (h > 0) h / 2 / world else 0.0; y = if (e >= .5) .5 else y.coerceIn(e, 1 - e) }
 }
@@ -108,7 +111,7 @@ fun WeatherMap(m: MapState, look: MapLook, modifier: Modifier = Modifier, units:
         baked = if (g == null) null else withContext(Dispatchers.Default) { Baked(g, gi, buildSet { if (look.temp) add("temp"); if (look.press) add("press"); if (look.rain) add("rain") }) }
     }
     val wind = remember { Wind() }; val painter = remember { MapPainter() }
-    SideEffect { m.ready = { s -> m.w > 0 && painter.wanted(m, s, min(bias, 0.0)).all { (_, k) -> Tiles.get(s, k[0], k[1], k[2]) != null } } }
+    SideEffect { m.ready = { s -> m.w > 0 && painter.wanted(m, s, min(bias, 0.0)).all { (_, k) -> Tiles.settled(s, k[0], k[1], k[2]) } } }
     var clock by remember { mutableLongStateOf(0L) }
     if (Store.settings.value.motion && ((look.wind && g != null) || over != null)) LaunchedEffect(look.wind, g, gi) {
         var last = 0L
@@ -249,6 +252,8 @@ class MapPainter {
         for (edge in listOf(true, false)) for ((color, p) in parts) { if (p.size < 4) continue
             path.rewind(); for (i in p.indices step 2) if (i == 0) path.moveTo(m.sx(p[0]), m.sy(p[1])) else path.lineTo(m.sx(p[i]), m.sy(p[i + 1]))
             line.color = if (edge) 0xE0061620.toInt() else color; line.strokeWidth = (if (edge) 8f else 5f) * m.density; c.drawPath(path, line) }
+        val ends = parts.filter { it.second.size >= 4 }; if (ends.isEmpty()) return
+        for ((p, i, color) in listOf(Triple(ends.first().second, 0, -1), Triple(ends.last().second, ends.last().second.size - 2, 0xFFFF7D5E.toInt()))) { fill.color = 0xE0061620.toInt(); c.drawCircle(m.sx(p[i]), m.sy(p[i + 1]), 8f * m.density, fill); fill.color = color; c.drawCircle(m.sx(p[i]), m.sy(p[i + 1]), 5.5f * m.density, fill) }
     }
 
     private val path = Path()
