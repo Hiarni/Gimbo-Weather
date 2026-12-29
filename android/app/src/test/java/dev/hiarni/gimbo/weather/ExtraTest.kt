@@ -105,4 +105,27 @@ class ExtraTest {
         assertEquals(5400L, Shower.hush(s(1800, 5400), 5400)); assertEquals(9000L, Shower.hush(s(1800, 9000), 5400)); assertEquals(9000L, Shower.hush(s(7200, 9000), 5400)) // verschoben oder verlängert
         assertNull(Shower.hush(s(7201, 9000), 5400)); assertNull(Shower.hush(s(100_000, null), 0)) // ein neuer Regen, nie weggewischt
     }
+
+    @Test fun route_hours_move_code_and_gusts_too() {
+        val h = Route.hours(JSONArray("""[{"hourly":{"time":[0,3600,7200],"temperature_2m":[1,2,3],"weather_code":[3,95,3],"wind_gusts_10m":[10,80,null]}}]"""))[0]
+        assertEquals(listOf(95, 3, 3), h.map { it.code }); assertEquals(listOf(80.0, 80.0, 0.0), h.map { it.gust }); assertEquals(listOf(1.0, 2.0, 3.0), h.map { it.temp })
+    }
+    @Test fun pollen_flight_skips_gaps() {
+        val o = JSONObject("""{"current":{"european_aqi":20,"grass_pollen":3},"hourly":{"time":[0,3600,7200],"grass_pollen":[1,null,3],"birch_pollen":[null,null,null]}}""")
+        assertEquals(mapOf("grass" to listOf(0L to 1.0, 7200L to 3.0)), Forecast.parseAir(o).flight); o.remove("hourly"); assertTrue(Forecast.parseAir(o).flight.isEmpty())
+    }
+    @Test fun lake_values_keep_their_day() {
+        val i = LakeInfo("attersee", "Attersee", "Lake Attersee", 47.9, 13.5, 46.0); fun o(v: String) = JSONObject("""{"time":["2026-12-28T00:00:00+00:00","2026-12-29T00:00:00+00:00","2026-12-30T00:00:00+00:00"],"variables":{"T":{"data":$v}}}""")
+        assertEquals(listOf(java.time.LocalDate.of(2026, 12, 29) to 6.5), Extra.parseLake(o("[null,6.5]"), i)!!.temps); assertNull(Extra.parseLake(o("[null,null,null]"), i))
+    }
+    @Test fun colored_route_has_no_gaps() {
+        val r = Route(100_000.0, 3600.0, listOf(48.0 to 14.0, 48.0 to 15.0, 48.0 to 16.0)); val w = r.stops.indices.map { listOf(if (it == 1) road(0, temp = -2.0, code = 73, rain = 1.0, ground = -1.0) else road(0)) }
+        val l = Trip(r, w, 0).colored(); assertEquals(listOf(Danger.NONE, Danger.SNOW, Danger.NONE, Danger.NONE).map { it.color }, l.map { it.first })
+        assertEquals(Mercator.x(14.0), l.first().second[0], 1e-9); assertEquals(Mercator.x(16.0), l.last().second.let { it[it.size - 2] }, 1e-9); for ((a, b) in l.zipWithNext()) assertEquals(a.second[a.second.size - 2], b.second[0], 1e-9)
+    }
+    @Test fun map_fits_across_the_date_line() { val m = MapState(0.0, 0.0, 3.0); m.w = 1000f; m.h = 800f; m.fit(listOf(-17.0 to 179.0, -17.0 to -179.0)); assertTrue(minOf(m.x, 1 - m.x) < .001); assertTrue(m.z > 6) }
+    @Test fun film_tiles_on_both_sides_of_each_border() {
+        val s = Sources.film(0); fun of(lon: Double) = s.url(6, ((lon + 180) / 360 * 64).toInt(), 24).let { u -> listOf("GOES-West", "GOES-East", "eumetsat", "Himawari").first { it in u } }
+        assertEquals(listOf("GOES-West", "GOES-East", "GOES-East", "eumetsat", "eumetsat", "Himawari"), listOf(-115.0, -110.0, -35.0, -25.0, 65.0, 70.0).map(::of)); assertEquals("", s.url(8, 10, 10))
+    }
 }

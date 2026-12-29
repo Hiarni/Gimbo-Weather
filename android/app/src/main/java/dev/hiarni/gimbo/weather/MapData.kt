@@ -60,11 +60,11 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
         const val M = 61
         private const val VARS = "temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl"
 
-        /** Lädt die nächsten 48 Stunden für den Ausschnitt (drei Abrufe zu höchstens 44 Punkten). */
+        /** Lädt die nächsten 48 Stunden (und eine mehr für den Regen der letzten) für den Ausschnitt (drei Abrufe zu höchstens 44 Punkten). */
         fun load(l: Double, t: Double, r: Double, b: Double): Grid {
             val pts = (0 until N * N).map { i -> Mercator.lat((t + (b - t) * (i / N) / (N - 1)).coerceIn(.001, .999)) to ((Mercator.lon(l + (r - l) * (i % N) / (N - 1)) + 540) % 360 - 180) }
             val parts = pts.chunked(44).map { c -> JSONArray(Net.text("https://api.open-meteo.com/v1/forecast?latitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.first) }}" +
-                "&longitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}&hourly=$VARS&forecast_hours=48&timeformat=unixtime&timezone=GMT")) }
+                "&longitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}&hourly=$VARS&forecast_hours=49&timeformat=unixtime&timezone=GMT")) }
             return parse(parts.flatMap { it.objects() }, l, t, r, b)
         }
 

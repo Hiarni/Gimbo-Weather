@@ -40,7 +40,7 @@ object Net {
 
     fun forecastUrl(p: Place, model: String) = "https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&timeformat=unixtime&forecast_days=15&past_days=1" +
         "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,cloud_cover,visibility,dew_point_2m" +
-        "&minutely_15=precipitation&forecast_minutely_15=24" +
+        "&minutely_15=precipitation&forecast_minutely_15=25" +
         "&hourly=temperature_2m,apparent_temperature,weather_code,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,uv_index,is_day,cloud_cover,freezing_level_height,snowfall_height,snow_depth,temperature_850hPa,temperature_700hPa,wind_speed_700hPa" +
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,wind_gusts_10m_max,uv_index_max,sunshine_duration,snowfall_sum" +
         if (model == "auto") "" else "&models=$model"

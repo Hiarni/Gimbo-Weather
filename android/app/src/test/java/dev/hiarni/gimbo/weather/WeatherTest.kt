@@ -155,7 +155,7 @@ class WeatherTest {
         val past = Radar.parse(JSONObject(res("radar.json"))); assertEquals(13, past.size); val now = past.last().time + 400
         for (dwd in listOf(true, false)) { val t = Radar.timeline(past, now, dwd); assertTrue(t.zipWithNext().all { (a, b) -> a.time < b.time }); assertTrue(t.last().time - now > 40 * 3600); assertEquals(dwd, t.any { it.origin == "DWD" }) }
     }
-    private fun grid(v: (Int, Int) -> Double): Grid { val p = (0 until Grid.N * Grid.N).map { i -> val a = v(i % Grid.N, i / Grid.N); JSONObject("""{"hourly":{"time":[0,3600],"temperature_2m":[$a,$a],"precipitation":[0,2],"wind_speed_10m":[10,10],"wind_direction_10m":[270,0],"pressure_msl":[$a,$a]}}""") }; return Grid.parse(p, .4, .3, .6, .5) }
+    private fun grid(v: (Int, Int) -> Double): Grid { val p = (0 until Grid.N * Grid.N).map { i -> val a = v(i % Grid.N, i / Grid.N); JSONObject("""{"hourly":{"time":[0,3600],"temperature_2m":[$a,$a],"precipitation":[null,2],"wind_speed_10m":[10,10],"wind_direction_10m":[270,0],"pressure_msl":[$a,$a]}}""") }; return Grid.parse(p, .4, .3, .6, .5) }
     @Test fun grid_samples_and_smooths() {
         val g = grid { x, y -> x + 2.0 * y }; val f = g.fields["temp"]!![0]
         assertEquals(2f, g.fields["rain"]!![0][0], 0f) // Regen der ersten Stunde steht beim Dienst unter der zweiten
