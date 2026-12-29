@@ -120,6 +120,10 @@ class Forecast(val now: Now, val hours: List<Hour>, val days: List<Day>, val qua
         else t("$what ab ${hm(r)}", "$what from ${hm(r)}")
     }
 
+    /** In den nächsten drei Stunden sicher trocken: dann genügt es, seltener nachzusehen. Fehlt eine Angabe, gilt es nicht als sicher. */
+    fun calm(time: Long): Boolean { val end = time + 3 * 3600; val q = quarters.filter { it.first + 900 > time && it.first < end }; val h = hours.filter { it.time + 3600 > time && it.time < end }
+        return q.size >= 12 && h.size >= 3 && q.none { it.second > 0 } && h.all { it.rain < .1 && it.chance < 20 && Kind.of(it.code) < Kind.RAIN } }
+
     /** Laufender oder nächster Niederschlag aus den Viertelstunden. Eine einzelne trockene Viertelstunde unterbricht ihn nicht, ein paar Tropfen zählen nicht. */
     fun spell(time: Long): Spell? {
         val q = quarters.filter { it.first + 900 > time }; var j = 0

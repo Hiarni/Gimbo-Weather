@@ -47,8 +47,10 @@ class Jobs : JobService() {
             for (p in Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) }.distinct()) { if (stop()) return; if ((Store.reports[p.id]?.loaded ?: 0) < nowSec() - 1500) Store.load(p) }
             Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } } } while (again.get()) }
 
-        /** Orte mit vollem Abruf und die übrigen, für die nur die Warnungen geholt werden. */
-        internal fun split(all: List<Place>, current: Place?, placed: List<Place>): Pair<List<Place>, List<Place>> { val used = (all.take(8) + placed + listOfNotNull(current)).distinct(); return used to all - used.toSet() }
+        /** Orte mit vollem Abruf (gewählt oder in einem Widget) und die übrigen, für die meist nur die Warnungen geholt werden. */
+        internal fun split(all: List<Place>, current: Place?, placed: List<Place>): Pair<List<Place>, List<Place>> { val used = (listOfNotNull(current) + placed).distinct(); return used to all - used.toSet() }
+        /** Wie alt die Vorhersage in Sekunden sein darf. Der kurze Takt lohnt nur, wenn Regen oder Blitze drohen; ist es sicher trocken, genügt der eingestellte. Fünf Minuten Spiel, weil Android die Läufe verschiebt. */
+        internal fun young(s: Settings, f: Forecast?, main: Boolean, now: Long) = if (main && (s.notifyFlash || ((s.notifyRain || s.notifyShower) && f?.calm(now) != true))) 600 else minOf(s.every, 60) * 60 - 300
 
         fun schedule(c: Context) {
             val s = Store.settings.value; val js = c.getSystemService(JobScheduler::class.java)
@@ -65,10 +67,15 @@ class Jobs : JobService() {
         internal fun work(c: Context, stop: () -> Boolean) {
             Store.init(c); Draw.init(c); val s = Store.settings.value; if (s.notifyAurora) Store.loadKp()
             val (used, rest) = split(Store.places.value, Store.places.value.getOrNull(Store.current.value), Widgets.placed(c).mapNotNull { Widgets.place(Widgets.read(c, it.first)) })
-            for (p in used) { if (stop()) return; Store.load(p)?.let { runCatching { Notes.check(c, p, it, s) } } }
-            if (s.notifyWarn) for (p in rest) { if (stop()) return; runCatching { Notes.warn(c, p, Net.warnings(p), s) { x -> Store.cached(p)?.forecast?.off(x) ?: (java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000) } } }
-            Widgets.placed(c).forEach { (id, k) -> if (stop()) return; runCatching { Widgets.update(c, id, k) } }
-            val today = LocalDate.now().toString(); val pr = Store.prefs
+            val now = nowSec(); val pr = Store.prefs; val main = Store.places.value.getOrNull(Store.current.value); fun due(k: String, min: Int) = now - pr.getLong(k, 0) !in 0 until min * 60 - 300
+            for (p in used) { if (stop()) return; Store.load(p, young = young(s, (Store.reports[p.id] ?: Store.cached(p))?.forecast, p == main, now))?.let { runCatching { Notes.check(c, p, it, s) } } }
+            // Die anderen Orte: alle sechs Stunden ein Stand für unterwegs ohne Netz, dazwischen nur Warnungen
+            for (p in rest.take(8)) { if (stop()) return; Store.load(p, young = 6 * 3600) }
+            if (s.notifyWarn && due("warnAt", minOf(s.every, 60))) { for (p in rest) { if (stop()) return; runCatching { Notes.warn(c, p, Store.reports[p.id]?.takeIf { it.of(p) && nowSec() - it.warned in 0 until 600 }?.warnings ?: Net.warnings(p), s) { x -> Store.cached(p)?.forecast?.off(x) ?: (java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000) } } }; pr.edit().putLong("warnAt", now).apply() }
+            // Das Radarbild lädt Kacheln: nur im eingestellten Takt, auch wenn Regenhinweise öfter nachsehen
+            val radar = due("radarAt", s.every); if (radar) pr.edit().putLong("radarAt", now).apply()
+            Widgets.placed(c).forEach { (id, k) -> if (stop()) return; if (k != WidgetKind.RADAR || radar) runCatching { Widgets.update(c, id, k) } }
+            val today = LocalDate.now().toString()
             if (s.notifyStorm && pr.getString("stormDay", "") != today + LocalTime.now().hour / 6) runCatching { Notes.storms(c); pr.edit().putString("stormDay", today + LocalTime.now().hour / 6).apply() }
             if (stop()) return
             if (s.backupUri.isNotEmpty() && pr.getString("backupDay", "") != today && Store.backupToFolder()) pr.edit().putString("backupDay", today).apply()

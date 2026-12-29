@@ -135,7 +135,18 @@ class WeatherTest {
     }
     @Test fun every_place_is_watched() {
         val all = (1..12).map { Place("$it", "$it", it.toDouble(), 0.0, "AT") }; val (full, rest) = Jobs.split(all, all[9], listOf(all[10], all[0]))
-        assertEquals(10, full.size); assertEquals(listOf(all[8], all[11]), rest); assertTrue(all[9] in full && all[10] in full)
+        assertEquals(listOf(all[9], all[10], all[0]), full); assertEquals(all.toSet(), (full + rest).toSet()); assertEquals(12, full.size + rest.size)
+        assertEquals(listOf(all[0]) to emptyList<Place>(), Jobs.split(all.take(1), all[0], listOf(all[0])))
+    }
+    @Test fun looks_less_often_only_when_it_surely_stays_dry() {
+        fun hours(chance: Double = 5.0, rain: Double = 0.0, code: Int = 3) = (0..6).map { hour(it * 3600L, if (it == 2) rain else 0.0, if (it == 2) code else 3).copy(chance = if (it == 2) chance else 5.0) }
+        fun q(wet: Int = -1, n: Int = 24) = (0 until n).map { it * 900L to if (it == wet) .1 else 0.0 }
+        assertTrue(of(q(), hours()).calm(0)); assertFalse(of(q(), hours(chance = 20.0)).calm(0)); assertFalse(of(q(), hours(chance = Double.NaN)).calm(0)); assertFalse(of(q(), hours(rain = .2)).calm(0)); assertFalse(of(q(), hours(code = 95)).calm(0))
+        assertFalse(of(q(wet = 11), hours()).calm(0)); assertTrue(of(q(wet = 13), hours()).calm(0)); assertFalse(of(q(wet = 13), hours()).calm(1800)) // rückt der Regen näher, wird wieder öfter nachgesehen
+        assertFalse(of(q(n = 8), hours()).calm(0)); assertFalse(of(q(), hours()).calm(5 * 3600)) // Vorhersage reicht nicht weit genug
+        val dry = of(q(), hours()); val wet = of(q(wet = 2), hours()); val rain = Settings(notifyRain = true)
+        assertEquals(1500, Jobs.young(rain, dry, true, 0)); assertEquals(600, Jobs.young(rain, wet, true, 0)); assertEquals(600, Jobs.young(rain, null, true, 0)); assertEquals(600, Jobs.young(Settings(notifyShower = true), wet, true, 0))
+        assertEquals(1500, Jobs.young(rain, wet, false, 0)); assertEquals(600, Jobs.young(Settings(notifyFlash = true), dry, true, 0)); assertEquals(3300, Jobs.young(rain.copy(every = 180), dry, true, 0)); assertEquals(600, Jobs.young(rain.copy(every = 15), dry, true, 0))
     }
 
     // Karte

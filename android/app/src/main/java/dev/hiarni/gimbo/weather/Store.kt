@@ -85,7 +85,7 @@ object Store {
 
     fun select(i: Int) {
         val before = current.value; current.value = i.coerceIn(0, maxOf(0, places.value.size - 1))
-        if (current.value != before) Widgets.updateAll(app) // Widgets ohne festen Ort folgen
+        if (current.value != before) { Widgets.updateAll(app); places.value.getOrNull(current.value)?.let { refresh(it) } } // Widgets ohne festen Ort folgen
         Shower.follow(app)
         prefs.edit().putInt("current", current.value).apply()
     }
@@ -123,16 +123,18 @@ object Store {
     /** Der Ort ist inzwischen woanders (Standort): dieser Abruf hat sich erledigt. */
     private fun moved(p: Place) = places.value.any { it.id == p.id && (it.lat != p.lat || it.lon != p.lon) }
 
-    /** Lädt einen Ort (blockiert). Jung genug: nichts tun. Scheitern nur die Nebenquellen, bleibt deren letzter Stand. */
-    fun load(p: Place, force: Boolean = false): Report? = synchronized(locks.getOrPut(p.id) { Any() }) {
+    /** Lädt einen Ort (blockiert). Jünger als [young] Sekunden: nichts tun. Scheitern nur die Nebenquellen, bleibt deren letzter Stand. */
+    fun load(p: Place, force: Boolean = false, young: Int = 600): Report? = synchronized(locks.getOrPut(p.id) { Any() }) {
         if (moved(p)) return null
         val old = reports[p.id]?.takeIf { it.near(p) } ?: cached(p)
         val age = nowSec() - (old?.loaded ?: 0)
-        if (old != null && old.of(p) && (Demo.clock > 0 || age in 0 until if (force) 20 else 600)) return old
+        if (old != null && old.of(p) && (Demo.clock > 0 || age in 0 until if (force) 20 else young)) return old
         loading[p.id] = true
         try {
             val o = JSONObject().put("at", nowSec()).put("lat", p.lat).put("lon", p.lon)
-            val air = net.submit<JSONObject?> { runCatching { Net.json(Net.airUrl(p)) }.getOrNull() }
+            // Luft und Pollen rechnet der Dienst nur stündlich neu: ein junger Stand genügt, außer beim Ziehen
+            val had = if (force || old?.of(p) != true) null else runCatching { JSONObject(cacheFile(p).readText()) }.getOrNull()?.takeIf { nowSec() - it.optLong("airAt") in 0 until 2700 && it.has("air") }
+            val air = if (had != null) java.util.concurrent.CompletableFuture.completedFuture<JSONObject?>(had.getJSONObject("air")) else net.submit<JSONObject?> { runCatching { Net.json(Net.airUrl(p)) }.getOrNull() }
             val warn = net.submit<Warnings?> { runCatching { Net.warnings(p) }.getOrNull() }
             val flash = net.submit<Double?> { runCatching { Net.flash(p) }.getOrNull() }
             // Der Rückblick ändert sich nur einmal am Tag
@@ -145,7 +147,7 @@ object Store {
                 val early = keep(JSONObject(o.toString()), p, old); old?.year?.takeIf { it.date == today.minusYears(1).toString() }?.let { early.put("year", yearJson(it)) }
                 synchronized(swap) { if (moved(p)) return null; if (places.value.any { it.id == p.id }) reports[p.id] = build(early) }
             }
-            air.get()?.let { o.put("air", it).put("airAt", nowSec()) }
+            air.get()?.let { o.put("air", it).put("airAt", had?.optLong("airAt") ?: nowSec()) }
             warn.get()?.let { o.put("warn", warningsJson(it)).put("warned", nowSec()) }
             keep(o, p, old)
             near.get()?.let { o.put("near", JSONArray(it.map { (a, b) -> JSONArray().put(a).put(b) })) }
@@ -175,8 +177,9 @@ object Store {
     internal fun stillGood(warned: Long, now: Long) = now - warned in 0 until 3 * 3600
 
     private val ui = Executors.newFixedThreadPool(3)
-    fun refresh(p: Place, force: Boolean = false) = ui.execute { load(p, force)?.let { r -> if (places.value.getOrNull(current.value)?.id == p.id && nowSec() - r.loaded < 3600) runCatching { Shower.check(app, p, r.forecast) } }; Widgets.updateAll(app) }
-    fun refreshAll(force: Boolean = false) = places.value.forEach { p -> refresh(p, force) }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
+    fun refresh(p: Place, force: Boolean = false, young: Int = 600) = ui.execute { load(p, force, young)?.let { r -> if (places.value.getOrNull(current.value)?.id == p.id && nowSec() - r.loaded < 3600) runCatching { Shower.check(app, p, r.forecast) } }; Widgets.updateAll(app) }
+    /** Beim Öffnen zuerst der gezeigte Ort; die anderen dürfen so alt sein wie eingestellt und laden nach, sobald man zu ihnen blättert. */
+    fun refreshAll(force: Boolean = false) = places.value.getOrNull(current.value).let { c -> places.value.sortedBy { it != c }.forEach { p -> refresh(p, force, if (p == c) 600 else settings.value.every * 60) } }.also { ui.execute { loadKp(); Widgets.updateAll(app) } }
 
     /** Kp-Vorhersage für Polarlichter, weltweit gleich, höchstens alle drei Stunden geladen. */
     val kp = mutableStateOf<List<Pair<Long, Double>>>(emptyList()); @Volatile private var kpAt = 0L; private val kpLock = Any() // eigene Sperre: sonst wartet init() auf das Netz
