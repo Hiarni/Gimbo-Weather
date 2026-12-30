@@ -34,6 +34,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Wetter entlang der Fahrt.** Start und Ziel wählen: wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann du besser losfährst.
 - **Ehrlich, wie sicher es ist.** 51 Rechnungen zeigen für jeden der 15 Tage, wie weit die Vorhersage auseinandergeht.
 - **Neun Widgets und ein lebendiger Hintergrund.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar. Oder gleich die ganze Landschaft als Hintergrundbild, passend zu Uhrzeit und Wetter.
+- **Sparsam im Hintergrund.** Geladen wird nur, was du brauchst: bei sicher trockenem Wetter seltener, für gerade nicht gewählte Orte ohne Widget nur alle paar Stunden. Kein Dauerdienst, kein Standort im Hintergrund.
 - **Drei Darstellungen.** „Sonder“ mit Landschaft, „Ruhige Karten“ oder „Live-Karte“, dazu hell, dunkel und eigenes Foto.
 
 ## So sieht es aus
@@ -74,6 +75,8 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 1. `Gimbo-Weather-….apk` aus [Releases](../../releases/latest) am Handy installieren.
 2. Einen Ort suchen oder **Mein Standort** tippen.
 3. Widgets: **Einstellungen › Widgets**, eines antippen, „Hinzufügen“.
+4. Hinweise: **Einstellungen › Warnungen und Hinweise**. Unwetterwarnungen sind von Anfang an eingeschaltet, alles andere und die Nachtruhe wählst du selbst.
+5. Karte ohne Netz: **Einstellungen › Karte › Karte für unterwegs** einschalten.
 
 > Play Protect: *Trotzdem installieren*.
 
@@ -93,7 +96,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
 | **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol, Wetterbild zum Teilen |
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
-| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Sicherung von Hand und täglich |
+| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Karte für unterwegs, Nachtruhe, Zuverlässigkeit, Sicherung von Hand und täglich |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
 ## Was geht, was nicht
@@ -110,7 +113,9 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 - Kein Konto, keine Werbung, keine Telemetrie. Alle Verbindungen stehen in **Einstellungen › Datenschutz**.
 - Koordinaten werden vor jeder Abfrage auf rund 1 km gerundet, der Standort wird nur bei geöffneter App abgefragt.
+- Wenige Berechtigungen: Internet und Netzstatus, Benachrichtigungen, ungefährer Standort auf Wunsch, Start nach dem Einschalten und das Installieren der eigenen Updates.
 - Ohne Netz bleibt der letzte Stand sichtbar, mit Uhrzeit.
+- Im Energiesparmodus ruhen Regen und Schnee in der Landschaft. Sind Widgets, Hinweise, Update-Suche, tägliche Sicherung und Karte für unterwegs aus, läuft im Hintergrund nichts.
 - Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>
