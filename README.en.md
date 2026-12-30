@@ -26,15 +26,12 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 ## Highlights
 
 - **One arc for the whole day.** Sun or moon moves across a landscape that follows time and weather. Drag the arc to see any later hour: sky, light, temperature and rain move along.
-- **Maps you enjoy looking at.** Radar with forecast, satellite with city lights at night, daily photo of the Earth, lightning, wind as a flow, temperature and pressure. Tap anywhere for the weather there.
-- **Offline too.** The map for on the go keeps rain, wind, temperature and pressure for 48 hours around your place, with radar and satellite if you want.
+- **Maps you enjoy looking at, offline too.** Radar with forecast, satellite with city lights at night, daily photo of the Earth, lightning, wind as a flow, temperature and pressure. The map for on the go keeps the forecast for 48 hours.
 - **Storms worldwide.** Active cyclones with track and forecast on the satellite image, plus an archive of the strongest storms to replay day by day.
-- **Answers instead of numbers.** Which jacket, when to air the rooms, when to run, have a barbecue or hang out the laundry, warmer or colder than yesterday.
-- **Warnings that reach you.** Official severe weather warnings, rain with a countdown on the lock screen, frost, heat, pollen, lightning nearby and aurora, each notice with its own switch. Only the important ones during quiet hours, and the app shows whether your phone holds it back.
+- **Answers instead of numbers.** Which jacket, when to air the rooms, run, have a barbecue or hang out the laundry, warmer or colder than yesterday. 51 model runs show how certain the forecast is for each of the 15 days.
+- **Warnings that reach you.** Official severe weather warnings, rain with a countdown on the lock screen, frost, heat, pollen, lightning and aurora, each notice with its own switch. Only the important ones during quiet hours, and the app shows whether your phone holds it back.
 - **Weather along the drive.** Pick start and destination: where rain, snow, ice or gusts are waiting, and when you had better leave.
-- **Honest about certainty.** 51 model runs show how far the forecast spreads for each of the 15 days.
-- **Nine widgets and a live wallpaper.** Thin lines right on your wallpaper; colour, font and background adjustable per widget. Or take the whole landscape as your wallpaper, following time and weather.
-- **Light in the background.** Only what you need is loaded: less often when it is sure to stay dry, and only every few hours for places that are neither selected nor in a widget. No permanent service, no location in the background.
+- **Nine widgets and a live wallpaper.** Thin lines right on your wallpaper; colour, font and background adjustable per widget. Or take the whole landscape as your wallpaper.
 - **Three looks.** "Sonder" with landscape, "Calm cards" or "Live map", plus light, dark and your own photo.
 
 ## What it looks like
@@ -74,9 +71,10 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 1. Install `Gimbo-Weather-….apk` from [Releases](../../releases/latest) on your phone.
 2. Search for a place or tap **My location**.
-3. Widgets: **Settings › Widgets**, tap one, "Add".
-4. Notices: **Settings › Warnings and notices**. Severe weather warnings are on from the start; everything else, including quiet hours, is your choice.
-5. Offline map: turn on **Settings › Map › Map for on the go**.
+3. Set things up under **Settings** as you like:
+   - **Widgets:** tap one, "Add".
+   - **Warnings and notices:** severe weather warnings are already on; everything else, including quiet hours, is your choice.
+   - **Map › Map for on the go:** turn it on for the offline map.
 
 > Play Protect: *Install anyway*.
 
@@ -90,13 +88,14 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
 | **Water** | Temperature and waves at the sea, temperature of 77 lakes around the Alps |
 | **Route** | Weather along the road up to 48 hours ahead, dangerous stretches in colour, better departure time |
-| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot, map for on the go: 250 km around the selected place offline |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
+| **Map for on the go** | Rain, wind, temperature and pressure for 48 hours, 250 km around the selected place, offline; radar and satellite added if you want |
 | **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
 | **Notices** | Severe weather from the level you choose, rain with countdown, frost, heat, pollen, lightning within 40 km, storm nearby, aurora, golden hour, morning overview, quiet hours with exceptions, display of background runs |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
 | **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon, weather picture to share |
 | **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, swipe to switch, travel view to compare, approximate location only |
-| **Settings** | Look, units, clock format as on your phone, weather model, map quality and data use, map for on the go, quiet hours, reliability, backup by hand and daily |
+| **Settings** | Look, units, clock format as on your phone, weather model, map quality and data use, reliability, backup by hand and daily |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
 
 ## What works, what doesn't
@@ -111,12 +110,11 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 ## You can rely on
 
-- No account, no ads, no telemetry. All connections are listed under **Settings › Privacy**.
-- Coordinates are rounded to about 1 km before every request, and your location is only read while the app is open.
-- Few permissions: internet and network state, notifications, approximate location if you want it, starting after a reboot and installing the app's own updates.
-- Without a connection the last data stays visible, with its time.
-- In battery saver mode, rain and snow in the landscape rest. With widgets, notices, update checks, daily backup and the map for on the go all off, nothing runs in the background.
-- Updates are only installed after checksum and signature have been verified.
+- **Private:** no account, no ads, no telemetry. Coordinates are rounded to about 1 km before every request, and your location is only read while the app is open. All connections are listed under **Settings › Privacy**.
+- **Few permissions:** internet and network state, notifications, approximate location if you want it, starting after a reboot and installing the app's own updates.
+- **Economical:** no permanent service. The app loads less often when it is sure to stay dry, and only every few hours for places that are neither selected nor in a widget. In battery saver mode, rain and snow in the landscape rest.
+- **Without a connection** the last data stays visible, with its time.
+- **Updates** are only installed after checksum and signature have been verified.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>
 

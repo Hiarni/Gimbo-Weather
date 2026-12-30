@@ -26,15 +26,12 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 ## Highlights
 
 - **Ein Bogen für den ganzen Tag.** Sonne oder Mond wandert über eine Landschaft, die Uhrzeit und Wetter folgt. Am Bogen ziehen zeigt jede spätere Stunde: Himmel, Licht, Temperatur und Regen ziehen mit.
-- **Karten, die man gern anschaut.** Radar mit Vorhersage, Satellit mit Stadtlichtern bei Nacht, Tagesfoto der Erde, Blitze, Wind als Strömung, Temperatur und Luftdruck. Antippen zeigt das Wetter an jeder Stelle.
-- **Auch ohne Netz.** Die Karte für unterwegs hält Regen, Wind, Temperatur und Luftdruck für 48 Stunden rund um deinen Ort bereit, Radar und Satellit auf Wunsch dazu.
+- **Karten, die man gern anschaut, auch ohne Netz.** Radar mit Vorhersage, Satellit mit Stadtlichtern bei Nacht, Tagesfoto der Erde, Blitze, Wind als Strömung, Temperatur und Luftdruck. Die Karte für unterwegs hält die Vorhersage für 48 Stunden bereit.
 - **Stürme weltweit.** Aktive Wirbelstürme mit Zugbahn und Vorhersage auf dem Satellitenbild, dazu ein Archiv der stärksten Stürme, Tag für Tag nachzuspielen.
-- **Antworten statt Zahlen.** Welche Jacke, wann lüften, wann laufen, grillen oder Wäsche aufhängen, wärmer oder kälter als gestern.
-- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen mit Countdown auf dem Sperrbildschirm, Frost, Hitze, Pollen, Blitze in der Nähe und Polarlicht, jeder Hinweis einzeln schaltbar. In der Nachtruhe nur das Wichtige, und die App zeigt, ob das Handy sie bremst.
+- **Antworten statt Zahlen.** Welche Jacke, wann lüften, laufen, grillen oder Wäsche aufhängen, wärmer oder kälter als gestern. 51 Rechnungen zeigen, wie sicher die Vorhersage für jeden der 15 Tage ist.
+- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen mit Countdown auf dem Sperrbildschirm, Frost, Hitze, Pollen, Blitze und Polarlicht, jeder Hinweis einzeln schaltbar. In der Nachtruhe nur das Wichtige, und die App zeigt, ob das Handy sie bremst.
 - **Wetter entlang der Fahrt.** Start und Ziel wählen: wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann du besser losfährst.
-- **Ehrlich, wie sicher es ist.** 51 Rechnungen zeigen für jeden der 15 Tage, wie weit die Vorhersage auseinandergeht.
-- **Neun Widgets und ein lebendiger Hintergrund.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar. Oder gleich die ganze Landschaft als Hintergrundbild, passend zu Uhrzeit und Wetter.
-- **Sparsam im Hintergrund.** Geladen wird nur, was du brauchst: bei sicher trockenem Wetter seltener, für gerade nicht gewählte Orte ohne Widget nur alle paar Stunden. Kein Dauerdienst, kein Standort im Hintergrund.
+- **Neun Widgets und ein lebendiger Hintergrund.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar. Oder gleich die ganze Landschaft als Hintergrundbild.
 - **Drei Darstellungen.** „Sonder“ mit Landschaft, „Ruhige Karten“ oder „Live-Karte“, dazu hell, dunkel und eigenes Foto.
 
 ## So sieht es aus
@@ -74,9 +71,10 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 1. `Gimbo-Weather-….apk` aus [Releases](../../releases/latest) am Handy installieren.
 2. Einen Ort suchen oder **Mein Standort** tippen.
-3. Widgets: **Einstellungen › Widgets**, eines antippen, „Hinzufügen“.
-4. Hinweise: **Einstellungen › Warnungen und Hinweise**. Unwetterwarnungen sind von Anfang an eingeschaltet, alles andere und die Nachtruhe wählst du selbst.
-5. Karte ohne Netz: **Einstellungen › Karte › Karte für unterwegs** einschalten.
+3. Unter **Einstellungen** nach Wunsch einrichten:
+   - **Widgets:** eines antippen, „Hinzufügen“.
+   - **Warnungen und Hinweise:** Unwetterwarnungen sind schon an, alles andere und die Nachtruhe wählst du selbst.
+   - **Karte › Karte für unterwegs:** einschalten für die Karte ohne Netz.
 
 > Play Protect: *Trotzdem installieren*.
 
@@ -90,13 +88,14 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Berg** | Schneefall- und Nullgradgrenze, Temperatur und Wind auf 1500 und 3000 m, Schneehöhe |
 | **Wasser** | Temperatur und Wellen am Meer, Temperatur von 77 Seen rund um die Alpen |
 | **Route** | Wetter entlang der Straße bis 48 Stunden voraus, gefährliche Abschnitte in Farbe, bessere Abfahrtszeit |
-| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle, Karte für unterwegs: 250 km um den gewählten Ort ohne Netz |
+| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
+| **Karte für unterwegs** | Regen, Wind, Temperatur und Luftdruck für 48 Stunden, 250 km um den gewählten Ort, ohne Netz; Radar und Satellit auf Wunsch dazu |
 | **Stürme** | Aktive tropische Wirbelstürme, letzte 60 Tage und Archiv, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
 | **Hinweise** | Unwetter ab gewählter Stufe, Regen mit Countdown, Frost, Hitze, Pollen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht, Nachtruhe mit Ausnahmen, Anzeige der Hintergrundläufe |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
 | **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol, Wetterbild zum Teilen |
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
-| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Karte für unterwegs, Nachtruhe, Zuverlässigkeit, Sicherung von Hand und täglich |
+| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Zuverlässigkeit, Sicherung von Hand und täglich |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
 ## Was geht, was nicht
@@ -111,12 +110,11 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 ## Darauf ist Verlass
 
-- Kein Konto, keine Werbung, keine Telemetrie. Alle Verbindungen stehen in **Einstellungen › Datenschutz**.
-- Koordinaten werden vor jeder Abfrage auf rund 1 km gerundet, der Standort wird nur bei geöffneter App abgefragt.
-- Wenige Berechtigungen: Internet und Netzstatus, Benachrichtigungen, ungefährer Standort auf Wunsch, Start nach dem Einschalten und das Installieren der eigenen Updates.
-- Ohne Netz bleibt der letzte Stand sichtbar, mit Uhrzeit.
-- Im Energiesparmodus ruhen Regen und Schnee in der Landschaft. Sind Widgets, Hinweise, Update-Suche, tägliche Sicherung und Karte für unterwegs aus, läuft im Hintergrund nichts.
-- Updates werden erst nach Prüfung von Prüfsumme und Signatur installiert.
+- **Privat:** kein Konto, keine Werbung, keine Telemetrie. Koordinaten werden vor jeder Abfrage auf rund 1 km gerundet, der Standort wird nur bei geöffneter App abgefragt. Alle Verbindungen stehen in **Einstellungen › Datenschutz**.
+- **Wenige Berechtigungen:** Internet und Netzstatus, Benachrichtigungen, ungefährer Standort auf Wunsch, Start nach dem Einschalten und das Installieren der eigenen Updates.
+- **Sparsam:** kein Dauerdienst. Bei sicher trockenem Wetter lädt die App seltener, für nicht gewählte Orte ohne Widget nur alle paar Stunden. Im Energiesparmodus ruhen Regen und Schnee in der Landschaft.
+- **Ohne Netz** bleibt der letzte Stand sichtbar, mit Uhrzeit.
+- **Updates** werden erst nach Prüfung von Prüfsumme und Signatur installiert.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>
 
