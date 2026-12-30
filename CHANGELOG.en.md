@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.1.0
+
+- Map for on the go: rain, wind, temperature and pressure for 48 hours around the selected place, even offline. Radar and satellite can be added before you leave
+- Quiet hours: at night only severe weather and storm warnings come through, plus whatever you allow, and everything is fresh when you get up
+- Reliability: shows when the app last checked in the background and leads to the right setting if your phone holds it back
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Map-10B981?style=flat-square" alt="Map"></picture> | The map shows its images even when the phone is out of storage or its cache was cleared |
+| <picture><img src="https://img.shields.io/badge/Battery-22C55E?style=flat-square" alt="Battery"></picture> | In the background the app only loads what is needed: less data, especially with several places and dry weather |
+| <picture><img src="https://img.shields.io/badge/Battery-22C55E?style=flat-square" alt="Battery"></picture> | Rain and snow on the home page rest in battery saver mode |
+
+</details>
+
 ## 1.0.0
 
 - Route weather: pick start, destination and departure; the map shows where rain, snow, ice or gusts are waiting, and when leaving would be better

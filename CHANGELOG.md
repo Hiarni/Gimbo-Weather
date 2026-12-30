@@ -12,6 +12,25 @@
 
 </div>
 
+## 1.1.0
+
+- Karte für unterwegs: Regen, Wind, Temperatur und Luftdruck für 48 Stunden rund um den gewählten Ort, auch ohne Netz. Radar und Satellit lassen sich vor der Abfahrt dazuladen
+- Nachtruhe: nachts kommen nur Unwetter- und Sturmwarnungen und was du erlaubst, zum Aufstehen ist alles frisch
+- Zuverlässigkeit: zeigt, wann die App zuletzt im Hintergrund nachgesehen hat, und führt zur passenden Einstellung, wenn das Handy sie bremst
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Karte-10B981?style=flat-square" alt="Karte"></picture> | Die Karte zeigt ihre Bilder auch, wenn das Handy keinen freien Speicher mehr hat oder der Cache geleert wurde |
+| <picture><img src="https://img.shields.io/badge/Akku-22C55E?style=flat-square" alt="Akku"></picture> | Im Hintergrund lädt die App nur noch, was gebraucht wird: weniger Daten, vor allem bei mehreren Orten und trockenem Wetter |
+| <picture><img src="https://img.shields.io/badge/Akku-22C55E?style=flat-square" alt="Akku"></picture> | Im Energiesparmodus ruhen Regen und Schnee auf der Startseite |
+
+</details>
+
 ## 1.0.0
 
 - Routenwetter: Start, Ziel und Abfahrt wählen, die Karte zeigt, wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann es besser wäre

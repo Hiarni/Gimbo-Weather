@@ -27,9 +27,10 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 - **Ein Bogen für den ganzen Tag.** Sonne oder Mond wandert über eine Landschaft, die Uhrzeit und Wetter folgt. Am Bogen ziehen zeigt jede spätere Stunde: Himmel, Licht, Temperatur und Regen ziehen mit.
 - **Karten, die man gern anschaut.** Radar mit Vorhersage, Satellit mit Stadtlichtern bei Nacht, Tagesfoto der Erde, Blitze, Wind als Strömung, Temperatur und Luftdruck. Antippen zeigt das Wetter an jeder Stelle.
+- **Auch ohne Netz.** Die Karte für unterwegs hält Regen, Wind, Temperatur und Luftdruck für 48 Stunden rund um deinen Ort bereit, Radar und Satellit auf Wunsch dazu.
 - **Stürme weltweit.** Aktive Wirbelstürme mit Zugbahn und Vorhersage auf dem Satellitenbild, dazu ein Archiv der stärksten Stürme, Tag für Tag nachzuspielen.
 - **Antworten statt Zahlen.** Welche Jacke, wann lüften, wann laufen, grillen oder Wäsche aufhängen, wärmer oder kälter als gestern.
-- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen mit Countdown auf dem Sperrbildschirm, Frost, Hitze, Pollen, Blitze in der Nähe und Polarlicht, jeder Hinweis einzeln schaltbar.
+- **Warnungen, die ankommen.** Amtliche Unwetterwarnungen, Regen mit Countdown auf dem Sperrbildschirm, Frost, Hitze, Pollen, Blitze in der Nähe und Polarlicht, jeder Hinweis einzeln schaltbar. In der Nachtruhe nur das Wichtige, und die App zeigt, ob das Handy sie bremst.
 - **Wetter entlang der Fahrt.** Start und Ziel wählen: wo unterwegs Regen, Schnee, Glätte oder Sturm wartet, und wann du besser losfährst.
 - **Ehrlich, wie sicher es ist.** 51 Rechnungen zeigen für jeden der 15 Tage, wie weit die Vorhersage auseinandergeht.
 - **Neun Widgets und ein lebendiger Hintergrund.** Dünne Linien direkt auf dem Hintergrundbild, Farbe, Schrift und Hintergrund je Widget einstellbar. Oder gleich die ganze Landschaft als Hintergrundbild, passend zu Uhrzeit und Wetter.
@@ -60,6 +61,10 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 <td width="50%" align="center"><img src="docs/karten/hintergrund.png" alt="Landschaft mit Tagesbogen als Hintergrund des Startbildschirms, daneben das Wetterbild zum Teilen"><br><b>Lebendiger Hintergrund und Wetterbild</b><br><sub>am Startbildschirm oder zum Verschicken</sub></td>
 <td width="50%" align="center"><img src="docs/karten/wasser.png" alt="Wassertemperatur und Wellen am Meer"><br><b>Meer und Seen</b><br><sub>Wassertemperatur, Wellen, Badeseen der Alpen</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/unterwegs.png" alt="Karte ohne Netz mit gespeicherter Vorhersage, daneben der Schalter in den Einstellungen"><br><b>Karte für unterwegs</b><br><sub>morgens im WLAN geladen, 48 Stunden ohne Netz</sub></td>
+<td width="50%" align="center"><img src="docs/karten/ruhe.png" alt="Nachtruhe mit Uhrzeiten und Ausnahmen, daneben die Hintergrundläufe der letzten 24 Stunden"><br><b>Nachtruhe und Zuverlässigkeit</b><br><sub>nachts nur das Wichtige, und du siehst, ob alles läuft</sub></td>
+</tr>
 </table>
 
 <p align="center"><img src="docs/tablet.png" width="960" alt="Tablet im Querformat: Startseite und Karte"><br><b>Tablet und Querformat</b><br><sub>Leiste am Rand, Karten in zwei Spalten</sub></p>
@@ -82,9 +87,9 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Berg** | Schneefall- und Nullgradgrenze, Temperatur und Wind auf 1500 und 3000 m, Schneehöhe |
 | **Wasser** | Temperatur und Wellen am Meer, Temperatur von 77 Seen rund um die Alpen |
 | **Route** | Wetter entlang der Straße bis 48 Stunden voraus, gefährliche Abschnitte in Farbe, bessere Abfahrtszeit |
-| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
+| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle, Karte für unterwegs: 250 km um den gewählten Ort ohne Netz |
 | **Stürme** | Aktive tropische Wirbelstürme, letzte 60 Tage und Archiv, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
-| **Hinweise** | Unwetter ab gewählter Stufe, Regen mit Countdown, Frost, Hitze, Pollen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht |
+| **Hinweise** | Unwetter ab gewählter Stufe, Regen mit Countdown, Frost, Hitze, Pollen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht, Nachtruhe mit Ausnahmen, Anzeige der Hintergrundläufe |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
 | **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol, Wetterbild zum Teilen |
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
@@ -98,7 +103,8 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Radar-Vorhersage** reicht dort zwei Stunden, wo das deutsche Radar hinsieht, sonst endet das Radar bei jetzt und das Modell übernimmt.
 - **Berg, Polarlicht und Zeitfenster** sind Rechenwerte aus Wettermodellen. Sie ersetzen weder Lawinenbericht noch amtliche Warnung.
 - **Routenwetter** rechnet mit freier Fahrt und Modellwerten je Stunde, nicht mit Stau oder dem Zustand der Straße.
-- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Hält das Handy Apps stark zurück, den Akku auf „Nicht eingeschränkt“ stellen.
+- **Karte für unterwegs** lädt von selbst nur die Vorhersage. Radar und Satellit kommen per Knopf dazu (rund 4 MB) und gelten zwei Stunden.
+- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Ob das Handy die App bremst, steht unter **Einstellungen › Zuverlässigkeit**, mit dem Weg zur passenden Einstellung.
 
 ## Darauf ist Verlass
 

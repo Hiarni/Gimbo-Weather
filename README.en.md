@@ -27,9 +27,10 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 - **One arc for the whole day.** Sun or moon moves across a landscape that follows time and weather. Drag the arc to see any later hour: sky, light, temperature and rain move along.
 - **Maps you enjoy looking at.** Radar with forecast, satellite with city lights at night, daily photo of the Earth, lightning, wind as a flow, temperature and pressure. Tap anywhere for the weather there.
+- **Offline too.** The map for on the go keeps rain, wind, temperature and pressure for 48 hours around your place, with radar and satellite if you want.
 - **Storms worldwide.** Active cyclones with track and forecast on the satellite image, plus an archive of the strongest storms to replay day by day.
 - **Answers instead of numbers.** Which jacket, when to air the rooms, when to run, have a barbecue or hang out the laundry, warmer or colder than yesterday.
-- **Warnings that reach you.** Official severe weather warnings, rain with a countdown on the lock screen, frost, heat, pollen, lightning nearby and aurora, each notice with its own switch.
+- **Warnings that reach you.** Official severe weather warnings, rain with a countdown on the lock screen, frost, heat, pollen, lightning nearby and aurora, each notice with its own switch. Only the important ones during quiet hours, and the app shows whether your phone holds it back.
 - **Weather along the drive.** Pick start and destination: where rain, snow, ice or gusts are waiting, and when you had better leave.
 - **Honest about certainty.** 51 model runs show how far the forecast spreads for each of the 15 days.
 - **Nine widgets and a live wallpaper.** Thin lines right on your wallpaper; colour, font and background adjustable per widget. Or take the whole landscape as your wallpaper, following time and weather.
@@ -60,6 +61,10 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 <td width="50%" align="center"><img src="docs/en/karten/hintergrund.png" alt="Landscape with day arc as home screen wallpaper, next to it the weather picture to share"><br><b>Live wallpaper and weather picture</b><br><sub>on your home screen or to send</sub></td>
 <td width="50%" align="center"><img src="docs/en/karten/wasser.png" alt="Water temperature and waves at the sea"><br><b>Sea and lakes</b><br><sub>water temperature, waves, lakes of the Alps</sub></td>
 </tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/unterwegs.png" alt="Offline map with saved forecast, next to it the switch in the settings"><br><b>Map for on the go</b><br><sub>loaded on Wi-Fi in the morning, 48 hours offline</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/ruhe.png" alt="Quiet hours with times and exceptions, next to it the background runs of the last 24 hours"><br><b>Quiet hours and reliability</b><br><sub>only what matters at night, and you see that it works</sub></td>
+</tr>
 </table>
 
 <p align="center"><img src="docs/en/tablet.png" width="960" alt="Tablet in landscape: home page and map"><br><b>Tablet and landscape</b><br><sub>bar at the side, cards in two columns</sub></p>
@@ -82,9 +87,9 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
 | **Water** | Temperature and waves at the sea, temperature of 77 lakes around the Alps |
 | **Route** | Weather along the road up to 48 hours ahead, dangerous stretches in colour, better departure time |
-| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot, map for on the go: 250 km around the selected place offline |
 | **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
-| **Notices** | Severe weather from the level you choose, rain with countdown, frost, heat, pollen, lightning within 40 km, storm nearby, aurora, golden hour, morning overview |
+| **Notices** | Severe weather from the level you choose, rain with countdown, frost, heat, pollen, lightning within 40 km, storm nearby, aurora, golden hour, morning overview, quiet hours with exceptions, display of background runs |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
 | **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon, weather picture to share |
 | **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, swipe to switch, travel view to compare, approximate location only |
@@ -98,7 +103,8 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Radar forecast** covers two hours wherever the German radar can see; elsewhere the radar ends at now and the model takes over.
 - **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
 - **Route weather** assumes free roads and hourly model values, not traffic or road condition.
-- **Notices** follow Android's schedule, so not to the minute. If your phone restricts apps heavily, set the battery to "Unrestricted".
+- **Map for on the go** loads only the forecast by itself. Radar and satellite are added with a button (about 4 MB) and are good for two hours.
+- **Notices** follow Android's schedule, so not to the minute. **Settings › Reliability** shows whether your phone holds the app back, and leads to the right setting.
 
 ## You can rely on
 
