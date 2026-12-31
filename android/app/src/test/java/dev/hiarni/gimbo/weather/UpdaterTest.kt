@@ -49,6 +49,12 @@ class UpdaterTest {
         assertFalse("altes Paket", Updater.trusted("v9.9.9", alt, sha, block(sig(k, alt, sha)), pub))
         assertFalse("Unsinn", Updater.trusted("v9.9.9", apk, sha, block("$apk AAAA"), pub))
     }
+    @Test fun hintergrundGibtNichtZuFruehAuf() {
+        val i = UpdateInfo("9.9.9", "https://x", 1, emptyList()); fun done(s: UpdateState, auto: Boolean, n: Int = 0) = Updater.settled(s, auto, n)
+        assertTrue(done(UpdateState.UpToDate, true)); assertTrue(done(UpdateState.Installing(i), true, 1)); assertTrue("nur Hinweis", done(UpdateState.Available(i), false))
+        assertFalse("App war offen", done(UpdateState.Available(i), true)); assertFalse("andere Suche läuft", done(UpdateState.Checking, true)); assertFalse("andere Suche läuft", done(UpdateState.Checking, false))
+        assertFalse("Netz weg beim Laden", done(UpdateState.Failed("", i), true, 1)); assertTrue("dreimal genügt", done(UpdateState.Failed("", i), true, Updater.TRIES)); assertFalse("Suche gescheitert", done(UpdateState.Failed("", null), true, Updater.TRIES))
+    }
     @Test fun fehlerDerSucheHeissenRichtig() {
         val limit = Updater.trouble("HTTP 403"); val server = Updater.trouble("HTTP 502"); val net = Updater.trouble("Unable to resolve host")
         assertEquals(3, setOf(limit, server, net).size); assertTrue("HTTP 502" in server); assertEquals(net, Updater.trouble(null))

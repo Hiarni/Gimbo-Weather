@@ -64,7 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.thread
 
-class App : Application() { override fun onCreate() { super.onCreate(); Store.init(this); Notes.channels(this) }
+class App : Application() { override fun onCreate() { super.onCreate(); registerActivityLifecycleCallbacks(Updater.Screens); Store.init(this); Notes.channels(this) }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Tiles.trimMemory() } }
 
 /** Tablet oder Handy quer: Leiste an der Seite, Listen neben der Karte. */

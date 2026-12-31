@@ -106,13 +106,36 @@ object Updater {
         else -> t("Keine Verbindung zu GitHub", "Can't reach GitHub")
     }
 
+    /** Zählt die sichtbaren Fenster: Ein Update beendet die App, von selbst darf das nur passieren, wenn niemand hinsieht. */
+    object Screens : android.app.Application.ActivityLifecycleCallbacks {
+        private val open = java.util.concurrent.atomic.AtomicInteger(0)
+        val visible get() = open.get() > 0
+        override fun onActivityStarted(a: android.app.Activity) { open.incrementAndGet() }
+        override fun onActivityStopped(a: android.app.Activity) { open.decrementAndGet() }
+        override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) = Unit
+        override fun onActivityResumed(a: android.app.Activity) = Unit
+        override fun onActivityPaused(a: android.app.Activity) = Unit
+        override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) = Unit
+        override fun onActivityDestroyed(a: android.app.Activity) = Unit
+    }
+
+    /** So oft am Tag darf der Hintergrund ein Update laden, wenn es nicht klappt. */
+    const val TRIES = 3
+    /** Ist die Update-Suche im Hintergrund für heute erledigt? [auto]: die App soll das Update selbst einspielen, [tries] Versuche hatte sie heute schon. */
+    internal fun settled(s: UpdateState, auto: Boolean, tries: Int) = when (s) {
+        is UpdateState.UpToDate, is UpdateState.Installing -> true
+        is UpdateState.Available -> !auto || tries >= TRIES
+        is UpdateState.Failed -> s.info != null && tries >= TRIES
+        else -> false // jemand anderes sucht oder lädt gerade
+    }
+
     /** Darf die App Updates einspielen? Android verlangt dafür einmal eine eigene Erlaubnis. */
     fun allowed(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
     /** Die Erlaubnis wurde nicht erteilt. */
     fun denied() { state = UpdateState.Failed(t("Ohne diese Erlaubnis kann die App Updates nicht einspielen", "Without this permission the app can't install updates"), infoOf(state)) }
 
-    /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). */
-    fun install(ctx: Context) {
+    /** Laden, prüfen, an Androids Installer geben (blockiert; im Thread aufrufen). [go]: gilt der Auftrag noch? Wird vor dem Laden und vor dem Einspielen gefragt. */
+    fun install(ctx: Context, go: () -> Boolean = { true }) {
         if (!installing.compareAndSet(false, true)) return
         try {
             // Die gemerkte Release-Angabe kann veraltet sein (die App bleibt tagelang offen, das alte Release samt Datei ist inzwischen
@@ -120,7 +143,7 @@ object Updater {
             // (bei schlechtem Netz bis zu 30 s und mehr) und nicht gleich noch einmal fragen
             check(ctx)
             awaitEnd(90_000) { checking.get() }
-            installNow(ctx)
+            if (go()) installNow(ctx, go)
         } finally { installing.set(false) }
     }
 
@@ -131,7 +154,7 @@ object Updater {
         return true
     }
 
-    private fun installNow(ctx: Context) {
+    private fun installNow(ctx: Context, go: () -> Boolean) {
         val info = infoOf(state) ?: return
         if (state is UpdateState.Downloading || state is UpdateState.Installing) return
         if (!info.signed) {
@@ -158,6 +181,7 @@ object Updater {
             state = UpdateState.Failed(t("Die Datei ist kein gültiges Update", "The file isn't a valid update"), info)
             return
         }
+        if (!go()) { file.delete(); state = UpdateState.Available(info); return }
         state = UpdateState.Installing(info)
         runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(t("Installation fehlgeschlagen", "Installation failed"), info) }
         // Android hat die Datei in die Installations-Sitzung kopiert: die APK im Cache wird nicht mehr gebraucht

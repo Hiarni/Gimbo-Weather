@@ -109,12 +109,15 @@ class Jobs : JobService() {
             if (s.trip) runCatching { Pocket.auto(c) }
             if (s.backupUri.isNotEmpty() && pr.getString("backupDay", "") != today && Store.backupToFolder()) pr.edit().putString("backupDay", today).apply()
             if (s.updates != "off" && !all.asleep(time) && pr.getString("updateDay", "") != today) {
-                Updater.check(c); val info = Updater.infoOf(Updater.state)
-                if (Updater.state !is UpdateState.Failed) pr.edit().putString("updateDay", today).apply()
+                Updater.check(c); val info = Updater.infoOf(Updater.state); val auto = s.updates == "auto" && Build.VERSION.SDK_INT >= 31 && Updater.allowed(c)
+                var tries = pr.getString("updateTries", "").orEmpty().split(' ').let { if (it[0] == today) it.getOrNull(1)?.toIntOrNull() ?: 0 else 0 }
                 if (info != null && Updater.state is UpdateState.Available) {
                     if (pr.getString("updateNoted", "") != info.version) { Notes.show(c, Notes.INFO, 900, t("Gimbo Weather ${info.version} ist da", "Gimbo Weather ${info.version} is available"), info.notes.joinToString("\n").ifBlank { t("Tippen zum Ansehen", "Tap to view") }, "settings"); pr.edit().putString("updateNoted", info.version).apply() }
-                    if (s.updates == "auto" && Build.VERSION.SDK_INT >= 31 && Updater.allowed(c)) Updater.install(c)
+                    // Nie, während die App offen ist: Android beendet sie dabei. Dann beim nächsten Lauf
+                    val go = { !Updater.Screens.visible && Store.settings.value.updates == "auto" }
+                    if (auto && tries < Updater.TRIES && go()) { tries++; pr.edit().putString("updateTries", "$today $tries").apply(); Updater.install(c, go) }
                 }
+                if (Updater.settled(Updater.state, auto, tries)) pr.edit().putString("updateDay", today).apply()
             }
         }
     }
