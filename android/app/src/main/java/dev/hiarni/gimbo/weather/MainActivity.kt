@@ -106,9 +106,12 @@ private fun Main(wish: MutableState<Intent?>) {
     val lightIcons = dark || empty || (!sheet && !route && ((tab == "home" && s.style != "cards") || tab == "map" || (tab == "storms" && StormMemory.full)))
     SideEffect { if (window != null) WindowCompat.getInsetsController(window, view).apply { isAppearanceLightStatusBars = !lightIcons; isAppearanceLightNavigationBars = !lightIcons } }
     BackHandler(sheet || (tab != "home" && !empty)) { if (sheet) sheet = false else tab = "home" }
-    Ask()
+    // Hier und nicht im Startbild: das verschwindet mit dem ersten Ort, die Frage nach dem Standort kommt erst danach
+    var trouble by rememberSaveable { mutableStateOf("") }; val restore = rememberRestore({ text, bad -> if (bad) trouble = text })
+    if (trouble.isNotEmpty()) GimboDialog({ trouble = "" }, t("Sicherung laden", "Restore backup"), { DialogButton("OK") { trouble = "" } }) { Text(trouble, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, lineHeight = 21.sp) }
+    Ask(restore.asking || trouble.isNotEmpty())
     CompositionLocalProvider(LocalWide provides wide) {
-        if (empty) Welcome() else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (empty) Welcome(restore.load) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val nav = WindowInsets.safeBars.asPaddingValues().calculateBottomPadding(); val bottom = if (wide) nav else nav + 66.dp
             Row(Modifier.fillMaxSize()) {
                 if (wide) Bar(tab, true, glass) { tab = it; sheet = false }
@@ -123,13 +126,13 @@ private fun Main(wish: MutableState<Intent?>) {
     }
 }
 
-/** Nach dem ersten Ort einmal nach Benachrichtigungen fragen; danach nur noch in den Einstellungen. */
+/** Nach dem ersten Ort einmal nach Benachrichtigungen fragen; danach nur noch in den Einstellungen. [wait]: Android zeigt schon eine andere Frage, zwei zugleich gehen nicht. */
 @Composable
-private fun Ask() {
+private fun Ask(wait: Boolean) {
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     // Zwei kleine Listen (rund 3 KB) schon holen: Karte und Stürme sind dann beim Antippen da
     LaunchedEffect(Unit) { if (Demo.clock == 0L) { delay(3000); withContext(Dispatchers.IO) { runCatching { Radar.recent() }; Storms.recall(ctx); Storms.refresh(ctx) } } }
-    LaunchedEffect(Store.places.value.isEmpty()) { if (Build.VERSION.SDK_INT >= 33 && Store.places.value.isNotEmpty() && Demo.clock == 0L && !Notes.allowed(ctx) && !Store.prefs.getBoolean("askedNotes", false)) { delay(2500); Store.prefs.edit().putBoolean("askedNotes", true).apply(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+    LaunchedEffect(Store.places.value.isEmpty(), wait) { if (!wait && Build.VERSION.SDK_INT >= 33 && Store.places.value.isNotEmpty() && Demo.clock == 0L && !Notes.allowed(ctx) && !Store.prefs.getBoolean("askedNotes", false)) { delay(2500); Store.prefs.edit().putBoolean("askedNotes", true).apply(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
 }
 
 @Composable
@@ -158,7 +161,7 @@ private fun rememberLocate(done: () -> Unit): Pair<Boolean, () -> Unit> {
 }
 
 @Composable
-private fun Welcome() {
+private fun Welcome(restore: () -> Unit) {
     val hour = java.time.LocalTime.now().let { it.hour + it.minute / 60.0 }; val d = LocalDensity.current.density
     BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF06222E))) {
         val w = constraints.maxWidth; val h = constraints.maxHeight
@@ -166,16 +169,16 @@ private fun Welcome() {
         sky?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0x22000000), Color(0xB3000000)))))
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeBars.union(WindowInsets.ime)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Gimbo Weather", color = Color.White, fontFamily = Jost, fontSize = 34.sp, modifier = Modifier.padding(top = 20.dp), textAlign = TextAlign.Center)
-            Text(t("Für welchen Ort?", "For which place?"), color = Color.White.copy(alpha = .9f), fontSize = 17.sp, modifier = Modifier.padding(bottom = 18.dp))
-            Column(Modifier.widthIn(max = 560.dp).weight(1f)) { Finder(true) { } }
+            Text("Gimbo Weather", color = Color.White, fontFamily = Jost, fontSize = if (isLow()) 26.sp else 34.sp, modifier = Modifier.padding(top = if (isLow()) 0.dp else 20.dp), textAlign = TextAlign.Center)
+            Text(t("Für welchen Ort?", "For which place?"), color = Color.White.copy(alpha = .9f), fontSize = 17.sp, modifier = Modifier.padding(bottom = if (isLow()) 8.dp else 18.dp))
+            Column(Modifier.widthIn(max = 560.dp).weight(1f)) { Finder(true, restore = restore) { } }
         }
     }
 }
 
-/** Suchfeld mit Treffern und „Mein Standort“. */
+/** Suchfeld mit Treffern und „Mein Standort“. [restore]: darunter auch „Sicherung laden“. */
 @Composable
-fun Finder(glass: Boolean, /** Statt den Ort zu speichern; dann stehen vor der Suche die gemerkten Orte da. */ pick: ((Place) -> Unit)? = null, done: () -> Unit) {
+fun Finder(glass: Boolean, /** Statt den Ort zu speichern; dann stehen vor der Suche die gemerkten Orte da. */ pick: ((Place) -> Unit)? = null, restore: (() -> Unit)? = null, done: () -> Unit) {
     val c = MaterialTheme.colorScheme; val ink = if (glass) Color.White else c.onSurface; val panel = if (glass) Color(0xB3061A24) else c.surface
     val field = rememberTextFieldState(); val q = field.text.toString(); var hits by remember { mutableStateOf<List<Place>?>(null) }; var bad by remember { mutableStateOf(false) }
     val (busy, locate) = rememberLocate(done)
@@ -189,8 +192,12 @@ fun Finder(glass: Boolean, /** Statt den Ort zu speichern; dann stehen vor der S
     }
     val list = hits
     if (list == null && pick != null) LazyColumn(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(20.dp)).background(panel)) { itemsIndexed(Store.places.value) { _, p -> Row(Modifier.fillMaxWidth().clickable { pick(p) }.heightIn(min = 52.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { if (p.gps) Icon(Icons.Rounded.MyLocation, t("Mein Standort", "My location"), tint = c.primary, modifier = Modifier.padding(end = 8.dp).size(16.dp)); Text(p.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium) } } }
-    else if (list == null) Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(panel).clickable(enabled = !busy, onClick = locate).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.MyLocation, null, tint = ink); Column(Modifier.padding(start = 14.dp)) { Text(if (busy) t("Standort wird gesucht …", "Finding location …") else t("Mein Standort", "My location"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); Text(t("Nur ungefähr und nur bei geöffneter App", "Approximate only, and only while the app is open"), color = ink.copy(alpha = .75f), fontSize = 13.sp) } }
+    else if (list == null) Column(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(20.dp)).verticalScroll(rememberScrollState()), Arrangement.spacedBy(3.dp)) {
+        @Composable fun entry(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String, shape: RoundedCornerShape, on: Boolean = true, go: () -> Unit) = Row(Modifier.fillMaxWidth().clip(shape).background(panel).clickable(enabled = on, onClick = go).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = ink); Column(Modifier.padding(start = 14.dp)) { Text(title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); Text(text, color = ink.copy(alpha = .75f), fontSize = 13.sp) } }
+        entry(Icons.Rounded.MyLocation, if (busy) t("Standort wird gesucht …", "Finding location …") else t("Mein Standort", "My location"), t("Nur ungefähr und nur bei geöffneter App", "Approximate only, and only while the app is open"), if (restore == null) RoundedCornerShape(20.dp) else RoundedCornerShape(20.dp, 20.dp, 6.dp, 6.dp), !busy, locate)
+        if (restore != null) entry(Ic.Download, t("Sicherung laden", "Restore backup"), t("Orte und Einstellungen von früher", "Your earlier places and settings"), RoundedCornerShape(6.dp, 6.dp, 20.dp, 20.dp), go = restore)
+    }
     else if (list.isEmpty()) Text(if (bad) t("Keine Verbindung", "No connection") else t("Nichts gefunden", "Nothing found"), color = ink, fontSize = 15.sp, modifier = Modifier.padding(16.dp))
     else LazyColumn(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(20.dp)).background(panel)) { itemsIndexed(list) { _, p ->
         Column(Modifier.fillMaxWidth().clickable { if (pick != null) pick(p) else { Store.add(p); field.clearText(); done() } }.padding(horizontal = 18.dp, vertical = 12.dp)) { Text(p.name, color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium); if (p.region.isNotBlank()) Text(p.region, color = ink.copy(alpha = .75f), fontSize = 13.sp) } } }

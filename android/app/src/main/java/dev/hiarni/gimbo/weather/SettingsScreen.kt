@@ -285,32 +285,45 @@ fun WidgetPicture(k: WidgetKind, l: WidgetLook, ground: Int, modifier: Modifier)
     Box(modifier.clip(RoundedCornerShape(18.dp)).background(when (ground) { 1 -> Brush.linearGradient(listOf(Color(0xFFF3F1EC), Color(0xFFDDE5EA))); 2 -> Brush.linearGradient(listOf(Color(0xFF11151C), Color(0xFF05070A))); else -> Brush.linearGradient(listOf(Color(0xFF2B6C86), Color(0xFF8A6B86), Color(0xFFD98F6C))) }).padding(8.dp), Alignment.Center) { b?.let { Image(it.asImageBitmap(), k.title, Modifier.fillMaxSize()) } }
 }
 
+/** [load] öffnet die Dateiauswahl, [take] übernimmt den Text einer Sicherung. [asking]: Android fragt gerade nach dem Standort. */
+internal class Restore(val asking: Boolean, val load: () -> Unit, val take: (String) -> Boolean)
+
+/** Sicherung laden, für die Einstellungen und das Startbild. [say] bekommt die Meldung und ob sie ein Problem nennt, [got] die gelesene Datei zum Nachfragen; ohne [got] gilt sie sofort. */
+@Composable
+internal fun rememberRestore(say: (String, Boolean) -> Unit, got: ((String) -> Unit)? = null): Restore {
+    val act = androidx.activity.compose.LocalActivity.current; var asking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val here = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false; if (it) act?.let(Locate::follow) else say(t("Ohne die Erlaubnis bleibt „Mein Standort“, wo er in der Sicherung war", "Without permission, “My location” stays where it was in the backup"), true) }
+    // „Mein Standort“ gilt danach für hier, nicht für den Ort der Sicherung
+    fun take(x: String): Boolean { if (runCatching { Store.restore(x) }.isFailure) { say(t("Die Sicherung ist beschädigt", "The backup is damaged"), true); return false }
+        val list = Store.places.value; if (list.isEmpty()) say(t("Einstellungen geladen. Orte enthält die Sicherung keine.", "Settings restored. The backup contains no places."), true) else say(t("Geladen", "Restored"), false)
+        thread { if (!Store.saved()) say(t("Geladen, aber nicht gespeichert. Ist der Speicher voll?", "Restored, but not saved. Is the storage full?"), true) }
+        if (act != null && list.any { it.gps }) { if (Locate.allowed(act)) Locate.follow(act) else { asking = true; here.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) } }
+        return true }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null && act != null) thread { val x = runCatching { act.contentResolver.openInputStream(u)!!.use { it.readUpTo(1_000_000) }.toString(Charsets.UTF_8) }.getOrNull()
+        act.runOnUiThread { if (x == null || !Store.isBackup(x)) say(t("Das ist keine Sicherung von Gimbo Weather", "This isn't a Gimbo Weather backup"), true) else if (got != null) got(x) else take(x) } } }
+    return Restore(asking, { runCatching { file.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }, ::take)
+}
+
 @Composable
 private fun BackupBlock(s: Settings) {
     val ctx = LocalContext.current; var note by remember { mutableStateOf("") }; var ask by remember { mutableStateOf<String?>(null) }
     /** Gewählter Ordner, in dem schon eine Sicherung liegt: die Adresse und ihr Inhalt. */
     var found by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val here = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) (ctx as? android.app.Activity)?.let(Locate::follow) else note = t("Ohne die Erlaubnis bleibt „Mein Standort“, wo er in der Sicherung war", "Without permission, “My location” stays where it was in the backup") }
-    /** Übernimmt eine Sicherung; „Mein Standort“ gilt danach für hier, nicht für den Ort der Sicherung. */
-    fun take(x: String): Boolean { if (runCatching { Store.restore(x) }.isFailure) { note = t("Die Sicherung ist beschädigt", "The backup is damaged"); return false }
-        note = t("Geladen", "Restored"); thread { if (!Store.saved()) note = t("Geladen, aber nicht gespeichert. Ist der Speicher voll?", "Restored, but not saved. Is the storage full?") }
-        if (Store.places.value.any { it.gps }) { if (Locate.allowed(ctx)) (ctx as? android.app.Activity)?.let(Locate::follow) else here.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) }
-        return true }
+    val restore = rememberRestore({ text, _ -> note = text }) { ask = it }
     fun use(u: String, replaced: String? = null) { set { it.copy(backupUri = u) }; Jobs.schedule(ctx); thread { val ok = Store.backupToFolder(replaced); if (!Store.saved()) return@thread; note = if (ok) t("In den Ordner gesichert", "Saved to the folder") else t("Der Ordner lässt sich nicht beschreiben", "Can't write to that folder") } }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) thread { note = if (runCatching { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(Store.backup().toByteArray()) } }.isSuccess) t("Gesichert", "Saved") else t("Sichern fehlgeschlagen", "Saving failed") } }
-    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) thread { val x = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readUpTo(1_000_000) }.toString(Charsets.UTF_8) }.getOrNull(); if (x != null && Store.isBackup(x)) ask = x else note = t("Das ist keine Sicherung von Gimbo Weather", "This isn't a Gimbo Weather backup") } }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) { runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         thread { runCatching { Store.backupIn(u.toString()) }.onSuccess { x -> if (x == null || x == Store.backup()) use(u.toString()) else found = u.toString() to x }.onFailure { note = t("Der Ordner lässt sich nicht lesen", "Can't read that folder") } } } }
     val folder = Uri.decode(s.backupUri).substringAfterLast(':').ifEmpty { "/" }; val last = remember(note, s.backupUri) { Store.prefs.getLong("backupAt", 0) }; val failed = remember(note, s.backupUri) { Store.prefs.getBoolean("backupFailed", false) }
     val state = when { failed -> t("Letzter Versuch fehlgeschlagen, bitte den Ordner neu wählen", "Last attempt failed, please choose the folder again"); last > 0 -> t("zuletzt ", "last ") + stamp(last, nowSec(), java.util.TimeZone.getDefault().getOffset(last * 1000) / 1000).let { x -> if (nowSec() - last < 6 * 86400) x else java.time.Instant.ofEpochSecond(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate().format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) }; else -> "" }
     Link(t("Jetzt sichern", "Back up now"), Ic.Upload) { save.launch("Gimbo-Weather-${java.time.LocalDate.now()}.json") }
-    Link(t("Sicherung laden", "Restore backup"), Ic.Download) { load.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }
+    Link(t("Sicherung laden", "Restore backup"), Ic.Download) { restore.load() }
     Switch(t("Täglich in einen Ordner sichern", "Daily backup to a folder"), if (s.backupUri.isEmpty()) t("Du wählst den Ordner", "You choose the folder") else listOf(folder, state).filter { it.isNotEmpty() }.joinToString(" · "), s.backupUri.isNotEmpty()) { v -> if (v) tree.launch(null) else set { it.copy(backupUri = "") } }
     if (note.isNotEmpty()) Hint(note)
     found?.let { (u, x) -> val n = runCatching { org.json.JSONObject(x).getJSONArray("places").length() }.getOrDefault(0)
-        GimboDialog({ found = null }, t("Hier liegt schon eine Sicherung", "There is already a backup here"), { DialogButton(t("Ersetzen", "Replace")) { found = null; use(u, x) }; DialogButton(t("Laden", "Restore")) { found = null; if (take(x)) use(u) } }) {
+        GimboDialog({ found = null }, t("Hier liegt schon eine Sicherung", "There is already a backup here"), { DialogButton(t("Ersetzen", "Replace")) { found = null; use(u, x) }; DialogButton(t("Laden", "Restore")) { found = null; if (restore.take(x)) use(u) } }) {
             Text(t("Sie enthält ${if (n == 1) "einen Ort" else "$n Orte"}. Laden übernimmt sie in die App. Ersetzen schreibt den jetzigen Stand hinein, die alte Sicherung bleibt mit Datum im Namen liegen.", "It contains ${if (n == 1) "one place" else "$n places"}. Restore brings it into the app. Replace writes the current state, and the old backup stays with the date in its name."), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, lineHeight = 21.sp) } }
-    ask?.let { x -> GimboDialog({ ask = null }, t("Sicherung laden?", "Restore backup?"), { DialogButton(t("Abbrechen", "Cancel")) { ask = null }; DialogButton(t("Laden", "Restore")) { take(x); ask = null } }) { Text(t("Deine jetzigen Orte und Einstellungen werden ersetzt.", "Your current places and settings will be replaced."), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) } }
+    ask?.let { x -> GimboDialog({ ask = null }, t("Sicherung laden?", "Restore backup?"), { DialogButton(t("Abbrechen", "Cancel")) { ask = null }; DialogButton(t("Laden", "Restore")) { restore.take(x); ask = null } }) { Text(t("Deine jetzigen Orte und Einstellungen werden ersetzt.", "Your current places and settings will be replaced."), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) } }
 }
 internal fun java.io.InputStream.readUpTo(max: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(16384); while (true) { val n = read(b); if (n < 0) break; o.write(b, 0, n); require(o.size() <= max) }; return o.toByteArray() }
 
