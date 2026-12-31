@@ -37,6 +37,8 @@ class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val 
                  /** Nur zeigen, was schon auf dem Gerät liegt. */ val kept: Boolean = false, val url: (z: Int, x: Int, y: Int) -> String) {
     /** Dieselbe Quelle, nur mit den gespeicherten Stufen. */
     fun only(z: IntRange) = TileSource(id, maxOf(minZ, z.first), minOf(maxZ, z.last), px, clean, alt, coarse, url = url)
+    /** Dieselbe Quelle für das Widget: ohne voriges Bild, und die App merkt sich die Aufnahme nicht. */
+    fun quiet() = TileSource(id, minZ, maxZ, px, clean, alt, coarse, block, url = url)
 }
 
 object Sources {
@@ -119,8 +121,13 @@ object Sources {
 
 /** Kacheln laden und merken (Speicher und Festplatte). Was nicht mehr zu sehen ist, wird nicht mehr geladen. */
 object Tiles {
-    /** Ein Abruf: [parts] sind seine Kacheln in Leserichtung, [w] nebeneinander. [key] ist der Name auf der Festplatte. [net]: hält einen Platz bei seinem Dienst. */
-    private class Job(val key: String, val url: String, val s: TileSource, val parts: List<String> = listOf(key), val w: Int = 1) { val clean get() = s.clean; val host = url.substringAfter("//").substringBefore('/'); var net = false }
+    /** Ein Bild mit [w] × [h] Kacheln ab [x], [y]. [key] ist sein Name auf der Festplatte, [parts] sind die Kacheln in Leserichtung. */
+    internal class Cut(val s: TileSource, val z: Int, val x: Int, val y: Int, val w: Int = 1, val h: Int = 1) { val key = "${s.id}/$z/$x/$y" + if (w * h == 1) "" else "/$w/$h"
+        val parts get() = (y until y + h).flatMap { b -> (x until x + w).map { "${s.id}/$z/$it/$b" } } }
+    /** Alle Bilder, in denen eine Kachel liegen kann: Je nach Ausschnitt wurde derselbe Block anders geschnitten. */
+    internal fun cuts(s: TileSource, z: Int, x: Int, y: Int): List<Cut> { if (s.block == null) return listOf(Cut(s, z, x, y)); val a = x shr 1 shl 1; val b = y shr 1 shl 1; return listOf(Cut(s, z, a, b, 2, 2), Cut(s, z, a, y, 2, 1), Cut(s, z, x, b, 1, 2), Cut(s, z, x, y)) }
+    /** Ein Abruf. [net]: hält einen Platz bei seinem Dienst. */
+    private class Job(val cut: Cut, val url: String) { val key = cut.key; val s = cut.s; val parts = cut.parts; val host = url.substringAfter("//").substringBefore('/'); var net = false }
     /** So viele Abrufe zugleich verträgt ein Dienst. Jeder hat eigene Plätze, damit das Radar nicht hinter dem Satellitenbild wartet. */
     internal fun room(host: String) = when { "nasa.gov" in host -> 12; "eumetsat" in host -> 8; "rainviewer" in host -> 6; else -> 4 }
     // Getrennt, damit vorgeladene Radarbilder nicht das Satellitenbild verdrängen. Bildpunkte liegen seit Android 8 außerhalb des Java-Speichers, darum zählt der RAM des Geräts.
@@ -141,6 +148,7 @@ object Tiles {
     private val absent = ConcurrentHashMap.newKeySet<String>()
     /** Aufnahmezeit des Satellitenbilds, das zuletzt ganz zu sehen war. */
     @Volatile var shown = 0L; internal set
+    /** Ein Satellitenbild ist (fast) ganz zu sehen. */
     fun shown(time: Long) { if (time > 0 && time != shown) { shown = time; Store.prefs.edit().putLong("satShown", time).apply() } }
     private lateinit var dir: File
     /** Zählt fertige Kacheln; wer das beim Zeichnen liest, zeichnet neu. */
@@ -152,7 +160,7 @@ object Tiles {
         val ram = android.app.ActivityManager.MemoryInfo().also { ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem
         val mb = (ram / 20 / 1048576).coerceIn(90, 330).toInt(); ground.resize(mb / 3 shl 20); radar.resize(mb * 2 / 3 shl 20)
         dir = File(ctx.cacheDir, "tiles").apply { mkdirs() }
-        repeat(20) { Thread({ work() }, "tiles$it").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start() }
+        repeat(34) { Thread({ work() }, "tiles$it").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start() }
         Thread { trim(LIMIT) }.start()
     }
 
@@ -178,10 +186,9 @@ object Tiles {
             val name = "${s.id}/b$z/${x shr 1}/${y shr 1}"; val g = out[name]?.second; if (g == null) { out[name] = s to intArrayOf(z, x, y, 1, 1); continue }
             val l = minOf(g[1], x); val t = minOf(g[2], y); g[3] = maxOf(g[1] + g[3], x + 1) - l; g[4] = maxOf(g[2] + g[4], y + 1) - t; g[1] = l; g[2] = t }
         return out.values.toList() }
-    private fun jobs(list: List<Pair<TileSource, IntArray>>): List<Job> = groups(list).flatMap { (s, g) -> val (z, x, y, w, h) = g; val all = (y until y + h).flatMap { b -> (x until x + w).map { it to b } }
-        val u = if (all.size > 1) s.block!!(z, x, y, w, h) else ""
-        if (u.isNotEmpty()) listOf(Job("${s.id}/$z/$x/$y/$w/$h", u, s, all.map { (a, b) -> "${s.id}/$z/$a/$b" }, w))
-        else all.mapNotNull { (a, b) -> s.url(z, a, b).takeIf { it.isNotEmpty() }?.let { Job("${s.id}/$z/$a/$b", it, s) } } }
+    private fun jobs(list: List<Pair<TileSource, IntArray>>): List<Job> = groups(list).flatMap { (s, g) -> val (z, x, y, w, h) = g; val u = if (w * h > 1) s.block!!(z, x, y, w, h) else ""
+        if (u.isNotEmpty()) listOf(Job(Cut(s, z, x, y, w, h), u))
+        else (y until y + h).flatMap { b -> (x until x + w).mapNotNull { a -> s.url(z, a, b).takeIf { it.isNotEmpty() }?.let { Job(Cut(s, z, a, b), it) } } } }
 
     /** Neue Wunschliste eines Bildes, wichtigste zuerst. */
     fun want(list: List<Pair<TileSource, IntArray>>) {
@@ -205,7 +212,7 @@ object Tiles {
 
     /** Legt Kacheln nur auf die Festplatte und wartet darauf, höchstens zwei Minuten. Ergebnis: wie viele da sind. */
     fun save(list: List<Pair<TileSource, IntArray>>, step: (Int) -> Unit): Int = each(list, 120_000, step) { (s, k) -> val key = "${s.id}/${k[0]}/${k[1]}/${k[2]}"; val url = s.url(k[0], k[1], k[2]); val f = disk(key)
-            if (url.isNotEmpty() && !f.exists()) { val data = load(Job(key, url, s)); val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, o); check(o.outWidth > 0); store(f, data) } }
+            if (url.isNotEmpty() && !f.exists()) { val data = load(Job(Cut(s, k[0], k[1], k[2]), url)); val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, o); check(o.outWidth > 0); store(f, data) } }
 
     /** Fünf zugleich, höchstens [limit] Millisekunden. Danach meldet [step] nichts mehr, auch wenn noch etwas ausläuft. Ergebnis: wie viele gelangen. */
     internal fun <T> each(list: List<T>, limit: Long, step: (Int) -> Unit, job: (T) -> Unit): Int {
@@ -214,21 +221,30 @@ object Tiles {
         pool.shutdown(); pool.awaitTermination(limit, java.util.concurrent.TimeUnit.MILLISECONDS); synchronized(gate) { over = true }; pool.shutdownNow(); return ok
     }
 
-    private fun fetch(j: Job) {
-        val f = disk(j.key); if (j.s.kept && !f.exists()) { absent += j.parts; return }
-        val data = if (f.exists()) f.readBytes() else load(j)
-        val b = BitmapFactory.decodeByteArray(data, 0, data.size)
-        if (b == null) { f.delete(); error("kein Bild") }
-        if (!f.exists()) runCatching { store(f, data) } // zeigen geht auch ohne Platz auf der Festplatte
-        val done = j.clean?.invoke(b) ?: b; val m = memory(j.key); val w = done.width / j.w; val h = done.height / (j.parts.size / j.w)
-        if (j.parts.size == 1) m.put(j.parts[0], done) else j.parts.forEachIndexed { i, k -> m.put(k, Bitmap.createBitmap(done, i % j.w * w, i / j.w * h, w, h)) }
-        for (k in j.parts) failed.remove(k)
+    /** Zeigt, was davon auf der Festplatte liegt, auch aus anders geschnittenen Blöcken. Ergebnis: die Kacheln, die dort fehlen. */
+    private fun local(j: Job): List<String> { val got = HashSet<String>()
+        for (y in j.cut.y until j.cut.y + j.cut.h) for (x in j.cut.x until j.cut.x + j.cut.w) { if ("${j.s.id}/${j.cut.z}/$x/$y" in got) continue
+            for (c in cuts(j.s, j.cut.z, x, y)) { val f = disk(c.key); if (!f.exists()) continue
+                val b = runCatching { f.readBytes() }.getOrNull()?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }; if (b == null) { f.delete(); continue }
+                put(c, b); got += c.parts; break } }
+        return j.parts.filter { it !in got } }
+
+    private fun remote(j: Job) {
+        val data = load(j); val b = BitmapFactory.decodeByteArray(data, 0, data.size) ?: error("kein Bild")
+        runCatching { store(disk(j.key), data) } // zeigen geht auch ohne Platz auf der Festplatte
+        put(j.cut, b)
+    }
+
+    private fun put(c: Cut, b: Bitmap) {
+        val done = c.s.clean?.invoke(b) ?: b; val m = memory(c.key); val w = done.width / c.w; val h = done.height / c.h; val parts = c.parts
+        if (parts.size == 1) m.put(parts[0], done) else parts.forEachIndexed { i, k -> m.put(k, Bitmap.createBitmap(done, i % c.w * w, i / c.w * h, w, h)) }
+        for (k in parts) failed.remove(k)
     }
 
     /** Lädt alle Kacheln und wartet höchstens 25 Sekunden darauf (Widget). */
     fun loadNow(list: List<Pair<TileSource, IntArray>>) {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
-        for (j in jobs(list.filter { (s, k) -> get(s, k[0], k[1], k[2]) == null })) pool.execute { runCatching { fetch(j) } }
+        for (j in jobs(list.filter { (s, k) -> get(s, k[0], k[1], k[2]) == null })) pool.execute { runCatching { if (local(j).isNotEmpty()) remote(j) } }
         pool.shutdown(); pool.awaitTermination(25, java.util.concurrent.TimeUnit.SECONDS); pool.shutdownNow()
     }
 
@@ -248,12 +264,14 @@ object Tiles {
 
     private fun work() {
         while (true) {
-            val j = next()
-            // Nicht auf der Festplatte: zurück an den Anfang, bis beim Dienst ein Platz frei ist
-            if (!j.net && !j.s.kept && !disk(j.key).exists()) { synchronized(lock) { running -= j.parts.toSet(); missing += j.key; if (queue.none { it.key == j.key }) queue.addFirst(j); lock.notifyAll() }; continue }
-            try { fetch(j); if (j.net) synchronized(lock) { missing -= j.key } } catch (e: Exception) { if (j.s.kept) absent += j.parts else fail(j, e) }
+            val j = next(); var again = false; var same = false
+            try { if (j.net) remote(j) else { val left = local(j); if (j.s.kept) absent += left else { again = left.isNotEmpty(); same = left.size == j.parts.size } } }
+            catch (e: Exception) { if (j.s.kept) absent += j.parts else fail(j, e) }
             catch (e: OutOfMemoryError) { radar.trimToSize(radar.maxSize() / 3); ground.trimToSize(ground.maxSize() / 2); fail(j, e) }
-            finally { synchronized(lock) { running -= j.parts.toSet(); if (j.net) busy[j.host] = (busy[j.host] ?: 1) - 1; lock.notifyAll() } }
+            finally { synchronized(lock) { running -= j.parts.toSet(); if (j.net) { missing -= j.key; busy[j.host] = (busy[j.host] ?: 1) - 1 }
+                // Nicht auf der Festplatte: zurück an den Anfang, bis beim Dienst ein Platz frei ist
+                if (again) { missing += j.key; if (queue.none { it.key == j.key }) queue.addFirst(j) }; lock.notifyAll() } }
+            if (same) continue // nichts Neues zu zeichnen
             version++
         }
     }

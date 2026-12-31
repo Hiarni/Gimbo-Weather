@@ -30,6 +30,13 @@ class LoadTest {
         fun old(shown: Long) = Sources.satellite(t, shown, false).older
         assertEquals("sat${t - 600}", old(t - 600)?.id); assertTrue(old(t - 3600)!!.kept); assertNull(old(t - 3601)); assertNull(old(t)); assertNull(old(t + 600)); assertNull(old(0))
         assertNull(old(t - 600)!!.older); assertEquals(0L, old(t - 600)!!.time); assertEquals(t, Sources.satellite(t, 0, false).time); assertNull(Sources.satellite(t, t - 600, false).only(5..7).older) }
+    @Test fun a_block_is_found_however_it_was_cut() { val s = Sources.satellite(now); val names = Tiles.cuts(s, 7, 69, 43).map { it.key }
+        for ((x, y, w, h) in listOf(listOf(68, 42, 2, 2), listOf(68, 43, 2, 1), listOf(69, 42, 1, 2), listOf(69, 43, 1, 1))) { val c = Tiles.Cut(s, 7, x, y, w, h); assertTrue(c.key in names); assertTrue("${s.id}/7/69/43" in c.parts); assertEquals(w * h, c.parts.size) }
+        assertEquals("${s.id}/7/69/43", names.last()); assertEquals(1, Tiles.cuts(Sources.radar("https://x", "/p"), 6, 33, 21).size) } // eine einzelne Kachel heißt wie im Vorrat für unterwegs
+    @Test fun widget_leaves_no_trace() { val t = Sources.satTime(now); val q = Sources.satellite(t, t - 600, false).quiet(); assertEquals(0L, q.time); assertNull(q.older); assertNotNull(q.block); assertEquals("sat$t", q.id) }
+    @Test fun map_looks_again_when_others_loaded_or_the_net_was_gone() { val old = MapMemory.past; val at = MapMemory.pastAt
+        try { val mine = listOf(Frame(1, null, "")); MapMemory.past = mine; MapMemory.pastAt = now - 7; assertFalse(Radar.stale(mine, false, now)); assertTrue(Radar.stale(mine, true, now)); assertTrue(Radar.stale(listOf(Frame(0, null, "")), false, now)); assertTrue(Radar.stale(emptyList(), false, now)); assertTrue(Radar.stale(mine, false, now + 300)) }
+        finally { MapMemory.past = old; MapMemory.pastAt = at } }
     @Test fun every_service_has_room() { for (h in listOf("view.eumetsat.int", "gibs.earthdata.nasa.gov", "tilecache.rainviewer.com", "maps.dwd.de", "x")) assertTrue(Tiles.room(h) in 1..12) }
 
     @Test fun answers_are_kept_for_a_while() { val d = File.createTempFile("keep", "").let { it.delete(); it.mkdirs(); it }

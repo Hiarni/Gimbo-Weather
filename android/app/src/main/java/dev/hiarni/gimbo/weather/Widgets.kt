@@ -133,7 +133,7 @@ object Widgets {
     private fun radar(c: Context, g: Canvas, p: Place, w: Float, h: Float, s: Float, u: Units) {
         Tiles.init(c); Atlas.load(c)
         val m = MapState(p.lat, p.lon, 6.0); m.w = w; m.h = h
-        val last = runCatching { Radar.past().lastOrNull() }.getOrNull(); val sat = Sources.satellite(); val paint = MapPainter()
+        val last = runCatching { Radar.past().lastOrNull() }.getOrNull(); val sat = Sources.satellite().quiet(); val paint = MapPainter()
         // Im Widget wartet niemand auf Kacheln: erst laden, dann zeichnen
         Tiles.loadNow(paint.wanted(m, sat, 1.0) + last?.source?.let { paint.wanted(m, it, 0.0) }.orEmpty())
         paint.draw(g, m, MapLook(listOf(sat), last?.source), 1.0, u, null, null, emptyList()); paint.cities(g, m, p, null, android.graphics.RectF(0f, h - 30, 130f, h)); paint.mark(g, m, p) // unten links steht die Zeit

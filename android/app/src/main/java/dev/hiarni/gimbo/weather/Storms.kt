@@ -92,7 +92,7 @@ object Storms {
     /** Zugbahn, Vorhersage und Kegel eines GDACS-Sturms. */
     fun detail(ctx: Context, s: Storm): Storm { val b = Net.bytes(s.geometry); val x = parseDetail(s, JSONObject(b.toString(Charsets.UTF_8))); if (x !== s) Keep.write(ctx, s.geometry, b); return x }
     /** Zugbahn vom letzten Mal. Jeder neue Stand hat eine eigene Adresse; bei laufenden Stürmen wird sie trotzdem stündlich neu geholt. */
-    fun kept(ctx: Context, s: Storm): Storm? = Keep.read(ctx, s.geometry, if (s.live) 3600 else 30 * 86400L)?.let { (b, _) -> runCatching { parseDetail(s, JSONObject(b.toString(Charsets.UTF_8))) }.getOrNull()?.takeIf { it !== s } }
+    fun kept(ctx: Context, s: Storm, max: Long = if (s.live) 3600 else 30 * 86400L): Storm? = Keep.read(ctx, s.geometry, max)?.let { (b, _) -> runCatching { parseDetail(s, JSONObject(b.toString(Charsets.UTF_8))) }.getOrNull()?.takeIf { it !== s } }
     fun parseDetail(s: Storm, o: JSONObject): Storm {
         val f = o.optJSONArray("features").objects(); val ref = s.track[0].time
         fun num(c: String) = c.substringAfterLast('_').toIntOrNull() ?: 0
@@ -220,7 +220,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rows(l: List<Storm>, 
 private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     val u = Units(Store.settings.value); val ctx = androidx.compose.ui.platform.LocalContext.current
     var bad by remember { mutableStateOf(false) }
-    val s by produceState(base, base.geometry) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { Storms.kept(ctx, base) ?: runCatching { Storms.detail(ctx, base) }.getOrNull() }; bad = x == null; if (x != null) value = x } }
+    val s by produceState(base, base.geometry) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { Storms.kept(ctx, base) ?: runCatching { Storms.detail(ctx, base) }.getOrNull() }; bad = x == null; (x ?: withContext(Dispatchers.IO) { Storms.kept(ctx, base, 2 * 86400) })?.let { value = it } } }
     val first = base.track.maxBy { it.wind }; val view = remember { StormMemory.view?.takeIf { it.id == base.id } ?: StormMemory.View(base.id, MapState(first.lat, first.lon, 4.6)).also { StormMemory.view = it } }; val m = view.m
     val i = (if (view.pick >= 0) view.pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
     val a = s.track[i]
@@ -254,7 +254,7 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
                 if (s.track.size > 1) Slider(i.toFloat(), { view.pick = it.roundToInt().coerceIn(s.track.indices) }, valueRange = 0f..(s.track.size - 1f), modifier = Modifier.height(34.dp).semantics { contentDescription = t("Zeit", "Time"); stateDescription = label },
                     colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(Storms.color(a.cat)), inactiveTrackColor = Color.White.copy(alpha = .22f)))
                 Text(label, color = Color.White, fontSize = 14.sp)
-                Text(if (bad) t("Die Zugbahn ist gerade nicht erreichbar.", "The track is currently unreachable.") else if (look[0].id.startsWith("photo")) t("Tagesfoto: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, aufgenommen mittags. Bahn: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}", "Day photo: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, taken around noon. Track: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}") else t("Satellit: EUMETSAT, NASA. Bahn und Kegel: GDACS", "Satellite: EUMETSAT, NASA. Track and cone: GDACS"), color = Color.White.copy(alpha = .62f), fontSize = 11.sp)
+                Text(if (bad && s.track.size > 1) t("Gerade nicht erreichbar, Zugbahn vom letzten Abruf.", "Currently unreachable, track from the last update.") else if (bad) t("Die Zugbahn ist gerade nicht erreichbar.", "The track is currently unreachable.") else if (look[0].id.startsWith("photo")) t("Tagesfoto: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, aufgenommen mittags. Bahn: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}", "Day photo: NASA, ${shot.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}, taken around noon. Track: ${if (s.geometry.isEmpty()) "IBTrACS" else "GDACS"}") else t("Satellit: EUMETSAT, NASA. Bahn und Kegel: GDACS", "Satellite: EUMETSAT, NASA. Track and cone: GDACS"), color = Color.White.copy(alpha = .62f), fontSize = 11.sp)
             }
         }
     }

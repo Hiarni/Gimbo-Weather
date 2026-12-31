@@ -82,7 +82,7 @@ fun MapScreen(bottom: Dp) {
     var now by remember { mutableLongStateOf(nowSec()) }
     var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; var online by remember { mutableStateOf(true) }; val ctx = androidx.compose.ui.platform.LocalContext.current; val life = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec()
-        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.recent() }.getOrNull() }; online = x != null || Pocket.online(ctx); if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx) }; offline = x == null; if (x != null) past = x }
+        if (Radar.stale(past, offline, now)) { val x = withContext(Dispatchers.IO) { runCatching { Radar.recent() }.getOrNull() }; online = x != null || Pocket.online(ctx); if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx) }; offline = x == null; if (x != null) past = x }
         delay(if (offline) 10_000 else 60_000) } } }
     val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
@@ -104,12 +104,14 @@ fun MapScreen(bottom: Dp) {
             val next = all[run[(k + 1) % run.size]]; m.await(next.source); time = next.time } } }
 
     // Modellgitter: laden, sobald gebraucht und der Ausschnitt kurz steht
+    var recalled by remember { mutableStateOf(false) }; var kept by remember { mutableStateOf<Pair<Grid, Long>?>(null) }
     var grid by remember { mutableStateOf(MapMemory.grid) }; var gridBusy by remember { mutableStateOf(false) }; var gridBad by remember { mutableStateOf(false) }
     val needGrid = gridOn || (radarOn && frame != null && frame.source == null)
     LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600) {
         if (!needGrid) { gridBad = false; return@LaunchedEffect }
         // Vom letzten Mal: gleich zeigen, das neue kommt nach
-        if (grid == null) withContext(Dispatchers.IO) { Grid.kept(ctx) }?.takeIf { (k, _) -> k.has(m.x, m.y) }?.let { (k, at) -> grid = k; MapMemory.grid = k; MapMemory.gridAt = at }
+        if (grid == null && !recalled) kept = withContext(Dispatchers.IO) { Grid.kept(ctx) }.also { recalled = true }
+        if (grid == null) kept?.takeIf { (k, _) -> k.has(m.x, m.y) }?.let { (k, at) -> grid = k; MapMemory.grid = k; MapMemory.gridAt = at }
         delay(350); if (m.w == 0f) return@LaunchedEffect
         val hw = m.w / m.world / 2; val hh = m.h / m.world / 2; val g = grid
         val fine = g != null && g.x1 - g.x0 < hw * 2 * 3.2
@@ -117,9 +119,9 @@ fun MapScreen(bottom: Dp) {
         val rw = (hw * 1.45).coerceAtMost(.5)
         while (true) { life.seen(); gridBusy = true
             val x = try { withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() } } finally { gridBusy = false }
-            val kept = if (x == null && !Pocket.online(ctx)) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
-            if (kept != null && kept.beats(grid, MapMemory.gridAt, m.x, m.y)) { grid = kept.grid; MapMemory.grid = kept.grid; MapMemory.gridAt = kept.at }
-            gridBad = x == null && kept == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); withContext(Dispatchers.IO) { Grid.keep(ctx, x, MapMemory.gridAt) }; break }
+            val stored = if (x == null && !Pocket.online(ctx)) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
+            if (stored != null && stored.beats(grid, MapMemory.gridAt, m.x, m.y)) { grid = stored.grid; MapMemory.grid = stored.grid; MapMemory.gridAt = stored.at }
+            gridBad = x == null && stored == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); withContext(Dispatchers.IO) { Grid.keep(ctx, x, MapMemory.gridAt) }; break }
             delay(30_000) }
     }
     var spot by remember { mutableStateOf<Spot?>(null) }
@@ -127,7 +129,7 @@ fun MapScreen(bottom: Dp) {
         val r = withContext(Dispatchers.IO) { runCatching { Net.point(q.lat, q.lon) }.getOrNull() }; if (spot === q) spot = Spot(q.lat, q.lon, r, r == null) }
 
     // Ohne Netz das gespeicherte Satellitenbild, aber keine stundenalten Wolken
-    val sat = remember(now / 600, trip, shots) { if (shots != null) Sources.satellite(shots.radarAt).only(Pocket.SAT) else if (trip != null) null else Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
+    val sat = remember(Sources.satTime(now), trip, shots) { if (shots != null) Sources.satellite(shots.radarAt).only(Pocket.SAT) else if (trip != null) null else Sources.satellite(now) }; val photo = remember(now / 3600) { Sources.photo() }; val flash = remember(now / 300) { Sources.flash(now) }
     val base = if ("photo" in on) listOf(photo) else if ("sat" in on) listOfNotNull(sat, frame?.source?.takeIf { film && (play || i < frames.size - 1) }) else emptyList()
     val useGrid = grid.takeIf { needGrid }
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {

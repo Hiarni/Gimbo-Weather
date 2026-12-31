@@ -209,7 +209,7 @@ private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, ope
         val head = if (isLow()) 170.dp else 380.dp; val scroll = rememberScrollState(); val edge = with(androidx.compose.ui.platform.LocalDensity.current) { (head - 60.dp).toPx() }; val over by remember(edge) { derivedStateOf { scroll.value > edge } }
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = bottom)) {
             Box(Modifier.fillMaxWidth().height(head)) {
-                val sat = remember(time / 600) { Sources.satellite(time) }
+                val sat = remember(Sources.satTime(time)) { Sources.satellite(time) }
                 WeatherMap(m, MapLook(listOf(sat), frames.getOrNull(at)?.source, Radar.ahead(frames, at)), Modifier.fillMaxSize(), look.units, still = true, description = t("Radar um ${p.name}, öffnet die Karte", "Radar around ${p.name}, opens the map"), mark = p)
                 Box(Modifier.fillMaxSize().clickable(onClickLabel = t("Karte öffnen", "Open map"), onClick = openMap))
                 frames.getOrNull(at)?.let { Text("Radar " + f.hm(it.time), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeBars).padding(12.dp).clip(CircleShape).background(Color(0xB3041822)).padding(horizontal = 12.dp, vertical = 6.dp)) }

@@ -73,7 +73,7 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
             val pts = (0 until N * N).map { i -> Mercator.lat((t + (b - t) * (i / N) / (N - 1)).coerceIn(.001, .999)) to ((Mercator.lon(l + (r - l) * (i % N) / (N - 1)) + 540) % 360 - 180) }
             val parts = pts.chunked(44).map { c -> java.util.concurrent.CompletableFuture.supplyAsync { JSONArray(Net.text("https://api.open-meteo.com/v1/forecast?latitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.first) }}" +
                 "&longitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}&hourly=$VARS&forecast_hours=49&timeformat=unixtime&timezone=GMT")) } }
-            return parse(parts.flatMap { it.get().objects() }, l, t, r, b)
+            return parse(parts.flatMap { p -> (try { p.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }).objects() }, l, t, r, b)
         }
 
         /** Das zuletzt geladene Gitter und seine Zeit, höchstens drei Stunden alt: steht beim Öffnen sofort da. */
@@ -128,6 +128,8 @@ object Radar {
     fun past(): List<Frame> = parse(Net.json("https://api.rainviewer.com/public/weather-maps.json"))
     /** Dieselbe Liste für Startseite und Karte, höchstens vier Minuten alt. */
     @Synchronized fun recent(): List<Frame> { val now = nowSec(); return MapMemory.past.takeIf { it.isNotEmpty() && now - MapMemory.pastAt in 0..240 } ?: past().also { MapMemory.past = it; MapMemory.pastAt = now } }
+    /** Muss die Karte nachsehen? Auch dann, wenn inzwischen jemand anderes neue Bilder geholt hat oder zuletzt das Netz fehlte. */
+    internal fun stale(mine: List<Frame>, offline: Boolean, now: Long) = offline || mine.isEmpty() || mine !== MapMemory.past || now - MapMemory.pastAt !in 0..240
     fun parse(o: JSONObject): List<Frame> { val host = o.getString("host"); require(host.startsWith("https://"))
         return o.getJSONObject("radar").optJSONArray("past").objects().map { Frame(it.getLong("time"), Sources.radar(host, it.getString("path")), "RainViewer") } }
 
