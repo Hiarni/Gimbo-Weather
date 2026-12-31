@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.0
+
+- Neues Handy oder App neu installiert: „Sicherung laden“ steht gleich auf dem Startbild. Orte und Einstellungen sind sofort wieder da, ohne vorher einen Ort anzulegen
+
 ## 1.1.2
 
 - Karten laden schneller: Radar und Satellit kommen gleichzeitig statt nacheinander, und das vorige Satellitenbild bleibt stehen, bis das neue da ist

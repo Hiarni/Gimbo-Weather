@@ -73,10 +73,12 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 <p align="center"><img src="docs/en/tablet.png" width="960" alt="Tablet in landscape: home page and map"><br><b>Tablet and landscape</b><br><sub>bar at the side, cards in two columns</sub></p>
 
+<p align="center"><img src="docs/en/karten/start.png" width="480" alt="Start screen with “My location” and “Restore backup”, next to it the backup in Settings"><br><b>Move without setting up again</b><br><sub>restore your backup right from the start screen</sub></p>
+
 ## Quick start
 
 1. Install `Gimbo-Weather-….apk` from [Releases](../../releases/latest) on your phone.
-2. Search for a place or tap **My location**.
+2. Search for a place or tap **My location**. New phone? **Restore backup** brings back your places and settings.
 3. Set things up under **Settings** as you like:
    - **Widgets:** tap one, "Add".
    - **Warnings and notices:** severe weather warnings are already on; everything else, including quiet hours, is your choice.

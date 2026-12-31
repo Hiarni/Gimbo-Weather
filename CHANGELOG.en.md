@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.2.0
+
+- New phone or app reinstalled: “Restore backup” is right on the start screen. Your places and settings are back at once, without adding a place first
+
 ## 1.1.2
 
 - Maps load faster: radar and satellite arrive at the same time instead of one after the other, and the previous satellite image stays until the new one is there

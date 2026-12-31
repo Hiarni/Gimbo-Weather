@@ -73,10 +73,12 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 <p align="center"><img src="docs/tablet.png" width="960" alt="Tablet im Querformat: Startseite und Karte"><br><b>Tablet und Querformat</b><br><sub>Leiste am Rand, Karten in zwei Spalten</sub></p>
 
+<p align="center"><img src="docs/karten/start.png" width="480" alt="Startbild mit „Mein Standort“ und „Sicherung laden“, daneben die Sicherung in den Einstellungen"><br><b>Umziehen ohne Neueinrichten</b><br><sub>Sicherung gleich auf dem Startbild laden</sub></p>
+
 ## Schnellstart
 
 1. `Gimbo-Weather-….apk` aus [Releases](../../releases/latest) am Handy installieren.
-2. Einen Ort suchen oder **Mein Standort** tippen.
+2. Einen Ort suchen oder **Mein Standort** tippen. Neues Handy? **Sicherung laden** holt Orte und Einstellungen zurück.
 3. Unter **Einstellungen** nach Wunsch einrichten:
    - **Widgets:** eines antippen, „Hinzufügen“.
    - **Warnungen und Hinweise:** Unwetterwarnungen sind schon an, alles andere und die Nachtruhe wählst du selbst.
