@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.1.1
+
+- Die Farbskala der Temperaturkarte stimmt: 0° steht jetzt unter der Farbe, die die Karte bei 0° zeigt
+
 ## 1.1.0
 
 - Karte für unterwegs: Regen, Wind, Temperatur und Luftdruck für 48 Stunden rund um den gewählten Ort, auch ohne Netz. Radar und Satellit lassen sich vor der Abfahrt dazuladen

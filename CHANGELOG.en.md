@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.1.1
+
+- The colour scale of the temperature map is right: 0° now sits below the colour the map shows at 0°
+
 ## 1.1.0
 
 - Map for on the go: rain, wind, temperature and pressure for 48 hours around the selected place, even offline. Radar and satellite can be added before you leave
