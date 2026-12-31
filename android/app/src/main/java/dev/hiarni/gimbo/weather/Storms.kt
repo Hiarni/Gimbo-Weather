@@ -225,9 +225,11 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     val i = (if (view.pick >= 0) view.pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
     val a = s.track[i]
     LaunchedEffect(s) { if (s.track.size > view.seen) { view.seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
-    val fresh = nowSec() - a.time < 12 * 3600; val shot = Storms.photoDay(a.time, nowSec())
+    val life = LocalLifecycleOwner.current.lifecycle; var now by remember { mutableLongStateOf(nowSec()) }
+    LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec(); delay(60_000) } } }
+    val fresh = now - a.time < 12 * 3600; val shot = Storms.photoDay(a.time, now)
     // Laufende Stürme im Wetterbild von jetzt, vergangene im Tagesfoto ihres Tages
-    val look = remember(shot, fresh, a.forecast, Sources.satTime()) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
+    val look = remember(shot, fresh, a.forecast, Sources.satTime(now)) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
     val still = !Store.settings.value.motion
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
         WeatherMap(m, MapLook(look, null), Modifier.fillMaxSize(), u, description = t("Zugbahn von ${s.name}", "Track of ${s.name}")) { c, st, time -> Storms.draw(c, st, s, i, time, still) }

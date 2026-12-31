@@ -183,7 +183,7 @@ object Updater {
         }
         if (!go()) { file.delete(); state = UpdateState.Available(info); return }
         state = UpdateState.Installing(info)
-        runCatching { commit(app, file) }.onFailure { state = UpdateState.Failed(t("Installation fehlgeschlagen", "Installation failed"), info) }
+        runCatching { if (!commit(app, file, go)) state = UpdateState.Available(info) }.onFailure { state = UpdateState.Failed(t("Installation fehlgeschlagen", "Installation failed"), info) }
         // Android hat die Datei in die Installations-Sitzung kopiert: die APK im Cache wird nicht mehr gebraucht
         file.delete()
     }
@@ -307,7 +307,8 @@ object Updater {
     /** Gehört die Meldung zur laufenden Installation? Eine verdrängte frühere meldet „abgebrochen“, das gilt nicht für die neue. */
     internal fun mine(reported: Int, current: Int) = current == 0 || reported == -1 || reported == current
 
-    private fun commit(ctx: Context, file: File) {
+    /** false: [go] galt nicht mehr, nichts eingespielt. */
+    private fun commit(ctx: Context, file: File, go: () -> Boolean): Boolean {
         val installer = ctx.packageManager.packageInstaller
         session = -2
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
@@ -323,6 +324,7 @@ object Updater {
                     file.inputStream().use { it.copyTo(out) }
                     session.fsync(out)
                 }
+                if (!go()) { installer.abandonSession(id); return false }
                 // Mutable, damit das System Status und Bestätigungs-Abfrage eintragen kann
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 session.commit(PendingIntent.getBroadcast(ctx, id, Intent(ctx, UpdateReceiver::class.java).setAction(ACTION), flags).intentSender)
@@ -331,6 +333,7 @@ object Updater {
             runCatching { installer.abandonSession(id) }
             throw e
         }
+        return true
     }
 
     /** Grund einer abgelehnten Installation in Worten: nicht jeder Fehler ist ein Abbruch durch den Nutzer. */

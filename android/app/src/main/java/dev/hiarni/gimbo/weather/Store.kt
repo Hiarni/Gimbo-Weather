@@ -57,8 +57,8 @@ object Store {
     private fun read(name: String) = AtomicFile(file(name)).readFully().toString(Charsets.UTF_8)
     private val unsaved = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private fun write(name: String, text: String) {
-        val f = AtomicFile(file(name)); var out: java.io.FileOutputStream? = null
-        try { out = f.startWrite(); out.write(text.toByteArray()); f.finishWrite(out); unsaved -= name } catch (e: Exception) { f.failWrite(out); unsaved += name }
+        val f = AtomicFile(file(name)); val b = text.toByteArray(); var out: java.io.FileOutputStream? = null
+        try { out = f.startWrite(); out.write(b); f.finishWrite(out); if (file(name).length() == b.size.toLong()) unsaved -= name else unsaved += name } catch (e: Exception) { f.failWrite(out); unsaved += name }
     }
     /** Liegen Orte und Einstellungen auf dem Gerät? Wartet auf laufende Schreibvorgänge; nicht im Oberflächen-Thread aufrufen. */
     fun saved(): Boolean = io.submit(java.util.concurrent.Callable { unsaved.isEmpty() }).get()
