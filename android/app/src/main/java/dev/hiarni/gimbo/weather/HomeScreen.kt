@@ -202,7 +202,7 @@ private fun MapHome(p: Place, r: Report, bottom: Dp, openPlaces: () -> Unit, ope
     val time = clockNow(); val f = r.forecast; val c = MaterialTheme.colorScheme; val look = look(); val n = f.at(time)
     val m = remember(p.lat, p.lon) { MapState(p.lat - .6, p.lon, 5.6) } // nicht p.id: „Mein Standort“ behält sie an jedem Ort
     val life = LocalLifecycleOwner.current.lifecycle
-    val frames by produceState(emptyList<Frame>()) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }?.let { value = it }; delay(300_000) } } }
+    val frames by produceState(emptyList<Frame>()) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { withContext(Dispatchers.IO) { runCatching { Radar.recent() }.getOrNull() }?.let { value = it }; delay(300_000) } } }
     var at by remember { mutableIntStateOf(0) }
     LaunchedEffect(frames, active) { if (active && Store.settings.value.motion) while (frames.isNotEmpty()) { life.seen(); ((at + 1) % frames.size).let { k -> m.await(frames[k].source); at = k }; delay(if (at == frames.size - 1) 1600 else 420) } else at = (frames.size - 1).coerceAtLeast(0) }
     Box(Modifier.fillMaxSize().background(c.background)) {

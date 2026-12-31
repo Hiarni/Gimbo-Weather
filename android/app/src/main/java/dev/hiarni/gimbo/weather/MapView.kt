@@ -177,20 +177,27 @@ class MapPainter {
 
     /** Kacheln einer Ebene; fehlt eine, dient solange der Ausschnitt einer gröberen. */
     private fun layer(c: Canvas, m: MapState, s: TileSource, bias: Double, alpha: Int, want: MutableList<Pair<TileSource, IntArray>>) {
-        val z = level(m, s, bias); image.alpha = alpha
+        val z = level(m, s, bias); image.alpha = alpha; var open = 0; val at = want.size; val old = ArrayList<Pair<TileSource, IntArray>>(); val rough = LinkedHashMap<Int, IntArray>()
         for (k in visible(m, z)) {
             val q = wrap(k); val size = m.world / (1 shl z); val left = (k[1] * size - m.x * m.world + m.w / 2).toFloat(); val top = (k[2] * size - m.y * m.world + m.h / 2).toFloat()
             dst.set(left, top, (left + size).toFloat() + .6f, (top + size).toFloat() + .6f)
             var b = Tiles.get(s, z, q[1], q[2])
             if (b != null) { c.drawBitmap(b, null, dst, image); continue }
-            val exists = s.url(z, q[1], q[2]).isNotEmpty(); if (exists) want += s to q
-            var up = 1
+            open++; val exists = s.url(z, q[1], q[2]).isNotEmpty(); if (exists) want += s to q
+            // Bis das neue Bild da ist, das vorige zeigen; kommt keines, lieber nichts als alte Wolken unter neuer Uhrzeit
+            val o = s.older?.takeIf { !Tiles.missed(s, z, q[1], q[2]) }; val past = o?.let { Tiles.get(it, z, q[1], q[2]) }
+            if (past != null) { c.drawBitmap(past, null, dst, image); continue }
+            var up = 1; var some = false; val hope = o != null && exists && !Tiles.gone(o, z, q[1], q[2]); if (hope) old += o!! to q
             while (z - up >= s.minZ && up <= 5) { b = Tiles.get(s, z - up, q[1] shr up, q[2] shr up)
-                if (b != null) { val part = b.width shr up; if (part > 0) { val sx = (q[1] and (1 shl up) - 1) * part; val sy = (q[2] and (1 shl up) - 1) * part; src.set(sx, sy, sx + part, sy + part); c.drawBitmap(b, src, dst, image) }; break }
+                if (b != null) { val part = b.width shr up; if (part > 0) { val sx = (q[1] and (1 shl up) - 1) * part; val sy = (q[2] and (1 shl up) - 1) * part; src.set(sx, sy, sx + part, sy + part); c.drawBitmap(b, src, dst, image) }; some = true; break }
                 // Die Quelle endet bei dieser Stufe (GOES 7, Himawari 6): die gröbere laden
                 if (!exists && s.url(z - up, q[1] shr up, q[2] shr up).isNotEmpty()) { want += s to intArrayOf(z - up, q[1] shr up, q[2] shr up); break }
                 up++ }
+            if (!some && !hope && exists && z - 2 >= s.minZ) rough[(q[1] shr 2 shl 12) + (q[2] shr 2)] = intArrayOf(z - 2, q[1] shr 2, q[2] shr 2)
         }
+        // Viele kleine Kacheln fehlen noch: erst eine grobe Übersicht, dann die feinen
+        if (s.px == 256 && open > 32) want.addAll(at, rough.values.filter { s.url(it[0], it[1], it[2]).isNotEmpty() && !Tiles.missed(s, it[0], it[1], it[2]) }.map { s to it })
+        want.addAll(at, old); if (open == 0) Tiles.shown(s.time)
         image.alpha = 255
     }
 

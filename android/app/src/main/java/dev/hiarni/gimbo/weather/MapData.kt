@@ -68,18 +68,23 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
         const val M = 61
         private const val VARS = "temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl"
 
-        /** Lädt die nächsten 48 Stunden (und eine mehr für den Regen der letzten) für den Ausschnitt (drei Abrufe zu höchstens 44 Punkten). */
+        /** Lädt die nächsten 48 Stunden (und eine mehr für den Regen der letzten) für den Ausschnitt (drei Abrufe zu höchstens 44 Punkten, nebeneinander). */
         fun load(l: Double, t: Double, r: Double, b: Double): Grid {
             val pts = (0 until N * N).map { i -> Mercator.lat((t + (b - t) * (i / N) / (N - 1)).coerceIn(.001, .999)) to ((Mercator.lon(l + (r - l) * (i % N) / (N - 1)) + 540) % 360 - 180) }
-            val parts = pts.chunked(44).map { c -> JSONArray(Net.text("https://api.open-meteo.com/v1/forecast?latitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.first) }}" +
-                "&longitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}&hourly=$VARS&forecast_hours=49&timeformat=unixtime&timezone=GMT")) }
-            return parse(parts.flatMap { it.objects() }, l, t, r, b)
+            val parts = pts.chunked(44).map { c -> java.util.concurrent.CompletableFuture.supplyAsync { JSONArray(Net.text("https://api.open-meteo.com/v1/forecast?latitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.first) }}" +
+                "&longitude=${c.joinToString(",") { "%.2f".format(java.util.Locale.ROOT, it.second) }}&hourly=$VARS&forecast_hours=49&timeformat=unixtime&timezone=GMT")) } }
+            return parse(parts.flatMap { it.get().objects() }, l, t, r, b)
         }
+
+        /** Das zuletzt geladene Gitter und seine Zeit, höchstens drei Stunden alt: steht beim Öffnen sofort da. */
+        fun kept(c: Context): Pair<Grid, Long>? = Keep.read(c, "grid", 3 * 3600)?.let { (b, _) -> runCatching { Pocket.decode(b) }.getOrNull()?.let { it.grid to it.at } }
+        fun keep(c: Context, g: Grid, at: Long) = Keep.write(c, "grid", Pocket.encode(Pocket.Pack("", .0, .0, at, g)))
 
         fun parse(points: List<JSONObject>, l: Double, t: Double, r: Double, b: Double): Grid {
             check(points.size == N * N)
             val tm = points[0].getJSONObject("hourly").getJSONArray("time"); val times = (0 until tm.length()).map { tm.getLong(it) }; check(times.size > 1)
-            fun arr(k: String) = Array(times.size) { h -> FloatArray(N * N) { i -> points[i].getJSONObject("hourly").optJSONArray(k)?.let { if (it.isNull(h)) null else it.optDouble(h).toFloat() } ?: 0f } }
+            val hourly = points.map { it.getJSONObject("hourly") }
+            fun arr(k: String) = hourly.map { it.optJSONArray(k) }.let { all -> Array(times.size) { h -> FloatArray(N * N) { i -> all[i]?.let { if (it.isNull(h)) null else it.optDouble(h).toFloat() } ?: 0f } } }
             val s = arr("wind_speed_10m"); val d = arr("wind_direction_10m")
             // Windrichtung als Vektor mitteln, sonst ergibt 350° und 10° Südwind
             val u = Array(times.size) { h -> FloatArray(N * N) { i -> (-sin(Math.toRadians(d[h][i].toDouble())) * s[h][i]).toFloat() } }
@@ -121,6 +126,8 @@ class Frame(val time: Long, val source: TileSource?, val origin: String)
 object Radar {
     /** Bilder der letzten zwei Stunden weltweit; danach Vorhersage: DWD, wo er reicht, sonst das Modell. */
     fun past(): List<Frame> = parse(Net.json("https://api.rainviewer.com/public/weather-maps.json"))
+    /** Dieselbe Liste für Startseite und Karte, höchstens vier Minuten alt. */
+    @Synchronized fun recent(): List<Frame> { val now = nowSec(); return MapMemory.past.takeIf { it.isNotEmpty() && now - MapMemory.pastAt in 0..240 } ?: past().also { MapMemory.past = it; MapMemory.pastAt = now } }
     fun parse(o: JSONObject): List<Frame> { val host = o.getString("host"); require(host.startsWith("https://"))
         return o.getJSONObject("radar").optJSONArray("past").objects().map { Frame(it.getLong("time"), Sources.radar(host, it.getString("path")), "RainViewer") } }
 

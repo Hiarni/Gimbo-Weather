@@ -82,7 +82,7 @@ fun MapScreen(bottom: Dp) {
     var now by remember { mutableLongStateOf(nowSec()) }
     var past by remember { mutableStateOf(MapMemory.past) }; var offline by remember { mutableStateOf(false) }; var online by remember { mutableStateOf(true) }; val ctx = androidx.compose.ui.platform.LocalContext.current; val life = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(life) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { now = nowSec()
-        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.past() }.getOrNull() }; online = x != null || Pocket.online(ctx); if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx) }; offline = x == null; if (x != null) { past = x; MapMemory.past = x; MapMemory.pastAt = now } }
+        if (now - MapMemory.pastAt !in 0..240 || past.isEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Radar.recent() }.getOrNull() }; online = x != null || Pocket.online(ctx); if (x == null) withContext(Dispatchers.IO) { Pocket.init(ctx) }; offline = x == null; if (x != null) past = x }
         delay(if (offline) 10_000 else 60_000) } } }
     val dwd by remember { derivedStateOf { m.z >= 4 && Radar.dwdCovers(Mercator.lat(m.y), Mercator.lon(m.x)) } }
     val radarOn = "radar" in on
@@ -103,12 +103,14 @@ fun MapScreen(bottom: Dp) {
         while (true) { life.seen(); val (all, run, at) = latest; val k = run.indexOf(at).coerceAtLeast(0); delay(if (k == run.size - 1) wait * 3 else wait); if (run.isEmpty()) continue
             val next = all[run[(k + 1) % run.size]]; m.await(next.source); time = next.time } } }
 
-    // Modellgitter: laden, sobald gebraucht und der Ausschnitt länger als eine halbe Sekunde steht
+    // Modellgitter: laden, sobald gebraucht und der Ausschnitt kurz steht
     var grid by remember { mutableStateOf(MapMemory.grid) }; var gridBusy by remember { mutableStateOf(false) }; var gridBad by remember { mutableStateOf(false) }
     val needGrid = gridOn || (radarOn && frame != null && frame.source == null)
     LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600) {
         if (!needGrid) { gridBad = false; return@LaunchedEffect }
-        delay(600); if (m.w == 0f) return@LaunchedEffect
+        // Vom letzten Mal: gleich zeigen, das neue kommt nach
+        if (grid == null) withContext(Dispatchers.IO) { Grid.kept(ctx) }?.takeIf { (k, _) -> k.has(m.x, m.y) }?.let { (k, at) -> grid = k; MapMemory.grid = k; MapMemory.gridAt = at }
+        delay(350); if (m.w == 0f) return@LaunchedEffect
         val hw = m.w / m.world / 2; val hh = m.h / m.world / 2; val g = grid
         val fine = g != null && g.x1 - g.x0 < hw * 2 * 3.2
         if (g != null && fine && nowSec() - MapMemory.gridAt < 3600 && g.covers(m.x - hw, m.y - hh, m.x + hw, m.y + hh)) { gridBad = false; return@LaunchedEffect }
@@ -117,7 +119,7 @@ fun MapScreen(bottom: Dp) {
             val x = try { withContext(Dispatchers.IO) { runCatching { Grid.load(m.x - rw, (m.y - hh * 1.35).coerceAtLeast(.0), m.x + rw, (m.y + hh * 1.35).coerceAtMost(1.0)) }.getOrNull() } } finally { gridBusy = false }
             val kept = if (x == null && !Pocket.online(ctx)) withContext(Dispatchers.IO) { Pocket.init(ctx); Pocket.pack }?.takeIf { nowSec() < it.until } else null
             if (kept != null && kept.beats(grid, MapMemory.gridAt, m.x, m.y)) { grid = kept.grid; MapMemory.grid = kept.grid; MapMemory.gridAt = kept.at }
-            gridBad = x == null && kept == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); break }
+            gridBad = x == null && kept == null; if (x != null) { grid = x; MapMemory.grid = x; MapMemory.gridAt = nowSec(); withContext(Dispatchers.IO) { Grid.keep(ctx, x, MapMemory.gridAt) }; break }
             delay(30_000) }
     }
     var spot by remember { mutableStateOf<Spot?>(null) }

@@ -191,7 +191,7 @@ object Notes {
                 show(c, INFO, 902, "${p.name}: ${u.temp(d.min)} / ${u.temp(d.max)}", "${kindName(d.code)}. ${f.rainText(now)}. " + t("Böen bis ${u.wind(d.gust)}", "Gusts up to ${u.wind(d.gust)}") + "\n" + Ideas.wear(f, now).joinToString(". "), "home", p.id); pr.edit().putString("morning", day).apply() } }
     }
 
-    fun storms(c: Context) { val pr = Store.prefs; val seen = pr.getStringSet("storms", emptySet())!!; val live = Storms.load().filter { it.live }; val told = mutableSetOf<String>()
+    fun storms(c: Context) { val pr = Store.prefs; val seen = pr.getStringSet("storms", emptySet())!!; val live = Storms.load(c).filter { it.live }; val told = mutableSetOf<String>()
         for (s in live) { val a = s.track[0]; val p = Store.places.value.minByOrNull { Storms.km(it.lat, it.lon, a.lat, a.lon) } ?: continue; val km = Storms.km(p.lat, p.lon, a.lat, a.lon)
             if (km < 1000) { told += s.id; if (s.id !in seen) show(c, WARN, s.id.hashCode(), t("Sturm ${s.name}", "Storm ${s.name}"), t("${Units(Store.settings.value).distance(km * 1000)} von ${p.name} entfernt", "${Units(Store.settings.value).distance(km * 1000)} from ${p.name}"), "storms") } }
         pr.edit().putStringSet("storms", (seen.filter { id -> live.any { it.id == id } } + told).toSet()).apply() }

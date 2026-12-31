@@ -15,13 +15,16 @@ object Net {
 
     class Http(val code: Int) : Exception("HTTP $code")
 
-    fun bytes(url: String, max: Int = MAX): ByteArray {
+    // Android hebt sonst nur fünf offene Verbindungen auf; die Karte lädt mehr nebeneinander und müsste jedes Mal neu anklopfen
+    init { System.setProperty("http.maxConnections", "20") }
+
+    fun bytes(url: String, max: Int = MAX, /** So lange darf eine Pause in der Antwort dauern. */ wait: Int = 25_000): ByteArray {
         require(url.startsWith("https://"))
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(url).openConnection() as HttpURLConnection; val began = System.nanoTime(); var clean = false
         try {
-            c.connectTimeout = 10_000; c.readTimeout = 25_000
+            c.connectTimeout = 10_000; c.readTimeout = wait
             c.setRequestProperty("User-Agent", AGENT)
-            if (c.responseCode != 200) throw Http(c.responseCode)
+            if (c.responseCode != 200) { runCatching { c.errorStream?.use { it.readUpTo(64 * 1024) } }.onSuccess { clean = true }; throw Http(c.responseCode) }
             val out = ByteArrayOutputStream()
             c.inputStream.use { s ->
                 val buf = ByteArray(32 * 1024)
@@ -31,8 +34,9 @@ object Net {
                     check(out.size() <= max) { "zu groß" }
                 }
             }
-            return out.toByteArray()
-        } finally { c.disconnect() }
+            if (BuildConfig.DEBUG) android.util.Log.d("Net", "${(System.nanoTime() - began) / 1000000} ms ${out.size() / 1024} KB ${url.take(110)}")
+            clean = true; return out.toByteArray()
+        } finally { if (!clean) c.disconnect() } // ganz gelesen: die Verbindung bleibt für den nächsten Abruf offen
     }
 
     fun text(url: String) = bytes(url).toString(Charsets.UTF_8)

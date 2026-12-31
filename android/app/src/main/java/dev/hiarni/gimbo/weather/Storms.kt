@@ -73,7 +73,13 @@ object Storms {
     fun label(c: Int) = when (c) { -1 -> t("Tropisches Tief", "Tropical depression"); 0 -> t("Tropensturm", "Tropical storm"); in 1..5 -> t("Kategorie $c", "Category $c"); else -> t("Hurrikanstärke", "Hurricane strength") }
 
     /** Aktive und kürzlich abgeklungene Stürme weltweit (GDACS). */
-    fun load(): List<Storm> = parseList(Net.json("https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC"))
+    fun load(ctx: Context): List<Storm> { val b = Net.bytes("https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC"); val o = JSONObject(b.toString(Charsets.UTF_8))
+        if (o.has("features")) Keep.write(ctx, "storms", b); return parseList(o) }
+    /** Lädt die Liste, wenn sie fehlt oder älter als eine halbe Stunde ist; false, wenn das misslang. Zuerst zählt der Stand vom letzten Mal. */
+    @Synchronized fun refresh(ctx: Context): Boolean { if (StormMemory.live != null && nowSec() - StormMemory.at in 0..1800) return true
+        val x = runCatching { load(ctx) }.getOrNull() ?: return false; StormMemory.at = nowSec(); StormMemory.live = x; return true }
+    /** Die Liste vom letzten Mal, höchstens zwei Tage alt. */
+    @Synchronized fun recall(ctx: Context) { if (StormMemory.live == null) Keep.read(ctx, "storms", 2 * 86400)?.let { (b, age) -> runCatching { parseList(JSONObject(b.toString(Charsets.UTF_8))) }.getOrNull()?.let { StormMemory.at = nowSec() - age; StormMemory.live = it } } }
     fun parseList(o: JSONObject): List<Storm> = o.optJSONArray("features").objects().mapNotNull { f ->
         val p = f.optJSONObject("properties") ?: return@mapNotNull null; val g = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
         val url = p.optJSONObject("url")?.optString("geometry").orEmpty(); if (!url.startsWith("https://www.gdacs.org/")) return@mapNotNull null
@@ -84,7 +90,9 @@ object Storms {
     private fun utc(s: String) = runCatching { LocalDateTime.parse(s).toEpochSecond(ZoneOffset.UTC) }.getOrDefault(0L)
 
     /** Zugbahn, Vorhersage und Kegel eines GDACS-Sturms. */
-    fun detail(s: Storm): Storm = parseDetail(s, Net.json(s.geometry))
+    fun detail(ctx: Context, s: Storm): Storm { val b = Net.bytes(s.geometry); val x = parseDetail(s, JSONObject(b.toString(Charsets.UTF_8))); if (x !== s) Keep.write(ctx, s.geometry, b); return x }
+    /** Zugbahn vom letzten Mal. Jeder neue Stand hat eine eigene Adresse; bei laufenden Stürmen wird sie trotzdem stündlich neu geholt. */
+    fun kept(ctx: Context, s: Storm): Storm? = Keep.read(ctx, s.geometry, if (s.live) 3600 else 30 * 86400L)?.let { (b, _) -> runCatching { parseDetail(s, JSONObject(b.toString(Charsets.UTF_8))) }.getOrNull()?.takeIf { it !== s } }
     fun parseDetail(s: Storm, o: JSONObject): Storm {
         val f = o.optJSONArray("features").objects(); val ref = s.track[0].time
         fun num(c: String) = c.substringAfterLast('_').toIntOrNull() ?: 0
@@ -151,7 +159,7 @@ object Storms {
     }
 }
 
-object StormMemory { /** Sturmkarte bildfüllend offen: Leisten dunkel. */ var full by mutableStateOf(false); var live: List<Storm>? = null; var at = 0L
+object StormMemory { /** Sturmkarte bildfüllend offen: Leisten dunkel. */ var full by mutableStateOf(false); @Volatile var live: List<Storm>? = null; @Volatile var at = 0L
     /** Offene Zugbahn: gewählter Zeitpunkt (−1 noch keiner) und Ausschnitt. Bleibt beim Drehen, obwohl das Querformat anders aufgebaut ist. */
     class View(val id: String, val m: MapState) { var pick by mutableIntStateOf(-1); var seen = 0 }
     var view: View? = null }
@@ -161,10 +169,12 @@ fun StormScreen(bottom: Dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var live by remember { mutableStateOf(StormMemory.live) }; var bad by remember { mutableStateOf(false) }; var again by remember { mutableIntStateOf(0) }
     val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(again) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) {
-        if (live == null || nowSec() - StormMemory.at !in 0..1800) { val x = withContext(Dispatchers.IO) { runCatching { Storms.load() }.getOrNull() }; bad = x == null; if (x != null) { live = x; StormMemory.live = x; StormMemory.at = nowSec() } }
+    LaunchedEffect(again) { life.repeatOnLifecycle(Lifecycle.State.STARTED) { if (live == null) { withContext(Dispatchers.IO) { Storms.recall(ctx) }; live = StormMemory.live }; while (true) {
+        bad = !withContext(Dispatchers.IO) { Storms.refresh(ctx) }; live = StormMemory.live
         delay(if (bad) 120_000 else 600_000) } } }
     val archive by produceState(emptyList<Storm>()) { value = withContext(Dispatchers.IO) { runCatching { Storms.archive(ctx) }.getOrDefault(emptyList()) } }
+    // Bahnen der laufenden Stürme schon holen, solange die Liste offen ist
+    LaunchedEffect(live) { for (s in live.orEmpty().filter { it.live && it.geometry.isNotEmpty() }.take(4)) withContext(Dispatchers.IO) { if (Storms.kept(ctx, s) == null) runCatching { Storms.detail(ctx, s) } } }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val storm = picked?.let { id -> live?.firstOrNull { it.id == id } ?: archive.firstOrNull { it.id == id } }
     val full = storm != null && !LocalWide.current; DisposableEffect(full) { StormMemory.full = full; onDispose { StormMemory.full = false } }
@@ -208,9 +218,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.rows(l: List<Storm>, 
 
 @Composable
 private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
-    val u = Units(Store.settings.value)
+    val u = Units(Store.settings.value); val ctx = androidx.compose.ui.platform.LocalContext.current
     var bad by remember { mutableStateOf(false) }
-    val s by produceState(base) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { runCatching { Storms.detail(base) }.getOrNull() }; if (x == null) bad = true else value = x } }
+    val s by produceState(base, base.geometry) { if (base.geometry.isNotEmpty()) { val x = withContext(Dispatchers.IO) { Storms.kept(ctx, base) ?: runCatching { Storms.detail(ctx, base) }.getOrNull() }; bad = x == null; if (x != null) value = x } }
     val first = base.track.maxBy { it.wind }; val view = remember { StormMemory.view?.takeIf { it.id == base.id } ?: StormMemory.View(base.id, MapState(first.lat, first.lon, 4.6)).also { StormMemory.view = it } }; val m = view.m
     val i = (if (view.pick >= 0) view.pick else if (s.geometry.isNotEmpty()) s.now else s.track.indices.maxBy { s.track[it].wind }).coerceIn(s.track.indices)
     val a = s.track[i]

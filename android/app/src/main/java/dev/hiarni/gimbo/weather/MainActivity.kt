@@ -129,6 +129,8 @@ private fun Main(wish: MutableState<Intent?>) {
 @Composable
 private fun Ask() {
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // Zwei kleine Listen (rund 3 KB) schon holen: Karte und Stürme sind dann beim Antippen da
+    LaunchedEffect(Unit) { if (Demo.clock == 0L) { delay(3000); withContext(Dispatchers.IO) { runCatching { Radar.recent() }; Storms.recall(ctx); Storms.refresh(ctx) } } }
     LaunchedEffect(Store.places.value.isEmpty()) { if (Build.VERSION.SDK_INT >= 33 && Store.places.value.isNotEmpty() && Demo.clock == 0L && !Notes.allowed(ctx) && !Store.prefs.getBoolean("askedNotes", false)) { delay(2500); Store.prefs.edit().putBoolean("askedNotes", true).apply(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
 }
 

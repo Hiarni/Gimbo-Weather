@@ -45,6 +45,7 @@ object Store {
         app = ctx.applicationContext
         runCatching { settings.value = Settings.of(JSONObject(read("settings.json"))) }
         runCatching { places.value = Place.list(JSONArray(read("places.json"))) }
+        Tiles.shown = prefs.getLong("satShown", 0)
         current.value = prefs.getInt("current", 0).coerceIn(0, maxOf(0, places.value.size - 1))
         // Nur der gezeigte Ort sofort, die anderen nebenbei: hält den Start kurz
         val list = places.value; list.getOrNull(current.value)?.let { p -> cached(p)?.let { reports[p.id] = it } }
@@ -146,7 +147,7 @@ object Store {
             val near = net.submit<List<Pair<Long, Double>>?> { Net.nowcast(p) }
             o.put("fc", Net.json(Net.forecastUrl(p, settings.value.model)))
             // Bleibt eine Nebenquelle hängen, die Vorhersage schon zeigen und den Rest nachtragen
-            val until = System.nanoTime() + 3_000_000_000L
+            val until = System.nanoTime() + if (old == null) 300_000_000L else 3_000_000_000L // noch nichts zu sehen: nicht warten
             if (listOf(air, warn, near, flash, year).any { f -> runCatching { f.get(maxOf(0, until - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS) }.isFailure }) {
                 val early = keep(JSONObject(o.toString()), p, old); old?.year?.takeIf { it.date == today.minusYears(1).toString() }?.let { early.put("year", yearJson(it)) }
                 synchronized(swap) { if (moved(p)) return null; if (places.value.any { it.id == p.id }) reports[p.id] = build(early) }
