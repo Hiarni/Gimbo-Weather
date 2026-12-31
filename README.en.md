@@ -110,7 +110,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, approximate location only |
 | **Travel view** | All places side by side for ten days, the nicest one marked per day |
 | **Settings** | Light, dark or like the system, units one by one (°C/°F, km/h, m/s, knots, mph, Beaufort, mm/inch, hPa/inHg/mmHg), clock format as on your phone, weather model, map quality and data use |
-| **Backup** | Places and settings by hand or daily to a folder of your choice. After reinstalling, restore them right from the start screen |
+| **Backup** | Places and settings by hand or daily to a folder of your choice, even two phones to the same one. After reinstalling, restore them right from the start screen |
 | **Ease of use** | Labelled for screen readers, large text, phone in landscape and tablet with a bar at the side, motion can be turned off |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
 

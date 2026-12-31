@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.2.1
+
+- Zwei Handys können in denselben Ordner sichern: Dort entsteht nicht mehr jeden Tag eine weitere Datei, und verschwinden auf einem die Orte, bleibt sein voriger Stand erhalten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Verlässt du die Android-Frage zum Update und versuchst es später noch einmal, klappt das jetzt. Bisher tat „Update“ dann nichts |
+| <picture><img src="https://img.shields.io/badge/Sicherung-14B8A6?style=flat-square" alt="Sicherung"></picture> | Ist beim Laden einer Sicherung der Speicher voll, bleibt die Warnung stehen, und die App speichert nach, sobald wieder Platz ist |
+
+</details>
+
 ## 1.2.0
 
 - Neues Handy oder App neu installiert: „Sicherung laden“ steht gleich auf dem Startbild. Orte und Einstellungen sind sofort wieder da, ohne vorher einen Ort anzulegen

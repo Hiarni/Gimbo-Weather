@@ -12,6 +12,22 @@
 
 </div>
 
+## 1.2.1
+
+- Two phones can back up to the same folder: it no longer gains another file every day, and if places vanish on one phone, its previous state is kept
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If you leave Android's update prompt and try again later, it now works. Until now, “Update” did nothing in that case |
+| <picture><img src="https://img.shields.io/badge/Backup-14B8A6?style=flat-square" alt="Backup"></picture> | If storage is full while restoring a backup, the warning stays, and the app saves once there is room again |
+
+</details>
+
 ## 1.2.0
 
 - New phone or app reinstalled: “Restore backup” is right on the start screen. Your places and settings are back at once, without adding a place first

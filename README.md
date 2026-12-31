@@ -110,7 +110,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, Standort nur ungefähr |
 | **Reiseansicht** | Alle Orte nebeneinander für zehn Tage, der schönste je Tag markiert |
 | **Einstellungen** | Hell, dunkel oder wie das System, Einheiten einzeln (°C/°F, km/h, m/s, Knoten, mph, Beaufort, mm/Zoll, hPa/inHg/mmHg), Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch |
-| **Sicherung** | Orte und Einstellungen von Hand oder täglich in einen Ordner deiner Wahl. Nach einer Neuinstallation lädst du sie gleich auf dem Startbild |
+| **Sicherung** | Orte und Einstellungen von Hand oder täglich in einen Ordner deiner Wahl, auch zwei Handys in denselben. Nach einer Neuinstallation lädst du sie gleich auf dem Startbild |
 | **Bedienung** | Für Bildschirmleser beschriftet, große Schrift, Handy quer und Tablet mit Leiste am Rand, Bewegung abschaltbar |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
