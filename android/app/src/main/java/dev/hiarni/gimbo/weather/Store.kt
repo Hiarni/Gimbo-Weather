@@ -229,16 +229,23 @@ object Store {
         fun ids(x: String) = Place.list(JSONObject(x).getJSONArray("places")).map { it.id }.toSet()
         val a = ids(had); return a.size > 1 && (a intersect ids(text)).size * 2 < a.size }
 
-    /** Schreibt [text] als neue Sicherung. Die vorige bleibt als zweite Datei; dauerhaft unter eigenem Namen bleibt eine beim Einschalten ersetzte und eine, aus der die meisten Orte verschwunden sind. */
-    internal fun rotate(text: String, replaced: String?, day: String, read: (String) -> String?, write: (String, String) -> Unit) {
+    /** Schreibt [text] als neue Sicherung. Die vorige bleibt als zweite Datei; dauerhaft unter eigenem Namen bleibt eine beim Einschalten ersetzte und eine, aus der die meisten Orte verschwunden sind.
+     *  [mine]: hat dieses Gerät die Datei geschrieben? Sichern zwei in denselben Ordner, zählt nur der eigene vorige Stand, der dann oft in der zweiten Datei liegt. */
+    internal fun rotate(text: String, replaced: String?, day: String, read: (String) -> String?, mine: (String) -> Boolean = { true }, write: (String, String) -> Unit) {
         if (replaced != null) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", replaced)
-        val had = read(NOW); if (had != null && had != text && had != replaced && isBackup(had)) { if (runCatching { lost(had, text) }.getOrDefault(false)) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", had); write(BEFORE, had) }
+        val had = read(NOW); if (had != null && had != text && had != replaced && isBackup(had)) {
+            val own = if (mine(had)) had else read(BEFORE)?.takeIf { isBackup(it) && mine(it) }
+            if (own != null && runCatching { lost(own, text) }.getOrDefault(false)) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", own)
+            write(BEFORE, had) }
         write(NOW, text)
     }
 
+    private fun mark(text: String) = "${text.length}:${text.hashCode()}"
+
     /** Tägliche Kopie in den gewählten Ordner; true, wenn geschrieben und nachgelesen. */
     @Synchronized fun backupToFolder(replaced: String? = null): Boolean {
-        val ok = runCatching { val f = Folder(settings.value.backupUri.ifBlank { return false }); rotate(backup(), replaced, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")), f::read, f::write) }.isSuccess
+        val ok = runCatching { val f = Folder(settings.value.backupUri.ifBlank { return false }); val text = backup(); val last = prefs.getString("backupMark", null)
+            rotate(text, replaced, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")), f::read, { last == null || mark(it) == last }, f::write); prefs.edit().putString("backupMark", mark(text)).apply() }.isSuccess
         prefs.edit().putBoolean("backupFailed", !ok).apply { if (ok) putLong("backupAt", nowSec()) }.apply()
         return ok
     }
