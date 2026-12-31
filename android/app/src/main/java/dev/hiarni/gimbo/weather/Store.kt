@@ -55,10 +55,13 @@ object Store {
 
     private fun file(name: String) = File(app.filesDir, name)
     private fun read(name: String) = AtomicFile(file(name)).readFully().toString(Charsets.UTF_8)
+    private val unsaved = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private fun write(name: String, text: String) {
-        val f = AtomicFile(file(name)); val out = f.startWrite()
-        try { out.write(text.toByteArray()); f.finishWrite(out) } catch (e: Exception) { f.failWrite(out) }
+        val f = AtomicFile(file(name)); var out: java.io.FileOutputStream? = null
+        try { out = f.startWrite(); out.write(text.toByteArray()); f.finishWrite(out); unsaved -= name } catch (e: Exception) { f.failWrite(out); unsaved += name }
     }
+    /** Liegen Orte und Einstellungen auf dem Gerät? Wartet auf laufende Schreibvorgänge; nicht im Oberflächen-Thread aufrufen. */
+    fun saved(): Boolean = io.submit(java.util.concurrent.Callable { unsaved.isEmpty() }).get()
 
     fun update(f: (Settings) -> Settings) {
         val before = settings.value; val s = f(before)
@@ -221,10 +224,15 @@ object Store {
     /** Sicherung, die in diesem Ordner schon liegt. Wirft, wenn er sich nicht lesen lässt. */
     fun backupIn(uri: String): String? = Folder(uri).let { f -> listOf(NOW, BEFORE).firstNotNullOfOrNull { n -> f.read(n)?.takeIf(::isBackup) } }
 
-    /** Schreibt [text] als neue Sicherung. Die vorige bleibt als zweite Datei, eine beim Einschalten ersetzte dauerhaft unter eigenem Namen. */
+    /** Fehlt in [text] mehr als die Hälfte der Orte aus [had]? Dann war es vielleicht ein Versehen. */
+    internal fun lost(had: String, text: String): Boolean {
+        fun ids(x: String) = Place.list(JSONObject(x).getJSONArray("places")).map { it.id }.toSet()
+        val a = ids(had); return a.size > 1 && (a intersect ids(text)).size * 2 < a.size }
+
+    /** Schreibt [text] als neue Sicherung. Die vorige bleibt als zweite Datei; dauerhaft unter eigenem Namen bleibt eine beim Einschalten ersetzte und eine, aus der die meisten Orte verschwunden sind. */
     internal fun rotate(text: String, replaced: String?, day: String, read: (String) -> String?, write: (String, String) -> Unit) {
         if (replaced != null) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", replaced)
-        val had = read(NOW); if (had != null && had != text && had != replaced && isBackup(had)) write(BEFORE, had)
+        val had = read(NOW); if (had != null && had != text && had != replaced && isBackup(had)) { if (runCatching { lost(had, text) }.getOrDefault(false)) write("Gimbo-Weather-Sicherung-ersetzt-$day.json", had); write(BEFORE, had) }
         write(NOW, text)
     }
 

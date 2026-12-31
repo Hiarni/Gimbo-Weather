@@ -216,6 +216,11 @@ object Locate {
         runCatching { if (Build.VERSION.SDK_INT >= 30) m.getCurrentLocation(by, stop, c.mainExecutor) { end(it) } else m.requestSingleUpdate(by, { end(it) }, Looper.getMainLooper()) }.onFailure { end(null) }
     }
 
+    /** Bringt „Mein Standort“ auf den jetzigen Punkt, wenn es ihn in der Liste gibt. */
+    fun follow(a: android.app.Activity) { val old = Store.places.value.firstOrNull { it.gps } ?: return
+        find(a) { l -> if (l != null) kotlin.concurrent.thread { val p = place(a, l)
+            if (p.lat != old.lat || p.lon != old.lon) a.runOnUiThread { val at = Store.places.value.indexOfFirst { it.gps }; if (at >= 0) { Store.setPlaces(Store.places.value.toMutableList().also { it[at] = p }); Store.refresh(p, true) } } } } }
+
     /** Aus einem Standort einen Ort machen, auf rund 1 km gerundet; der Name kommt aus der eingebauten Ortsliste. */
     fun place(c: Context, l: Location): Place { Atlas.load(c); val n = Atlas.near(l.latitude, l.longitude)
         return Place("gps", n?.let { t("Bei ${it.name}", "Near ${it.name}") } ?: t("Mein Standort", "My location"), Place.round(l.latitude), Place.round(l.longitude), n?.country.orEmpty(), t("Mein Standort", "My location"), true) }

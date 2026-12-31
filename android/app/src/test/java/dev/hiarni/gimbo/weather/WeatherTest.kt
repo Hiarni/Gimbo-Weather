@@ -258,6 +258,12 @@ class WeatherTest {
         // Scheitert schon die Kopie, bleibt die Sicherung unberührt
         try { Store.rotate(b(6), null, "", files::get) { k, _ -> if (k != now) error("voll") else files.remove(now) }; fail() } catch (e: IllegalStateException) { assertEquals(b(5), files[now]) }
     }
+    @Test fun a_backup_with_many_more_places_stays() {
+        val files = mutableMapOf<String, String>(); fun b(ids: IntRange, lat: Double = 48.0) = org.json.JSONObject().put("app", "Gimbo Weather").put("places", org.json.JSONArray(ids.map { Place("p$it", "O$it", lat, 16.0).json() })).toString()
+        fun go(text: String, day: String) = Store.rotate(text, null, day, files::get) { k, v -> files[k] = v }
+        go(b(1..8), "1"); go(b(1..1), "2"); go(b(1..1, 47.0), "3"); go(b(1..1, 46.0), "4"); assertTrue("acht Orte bleiben auffindbar", b(1..8) in files.values); assertEquals(3, files.size)
+        assertFalse("ein Ort weniger ist kein Verlust", Store.lost(b(1..8), b(1..7))); assertFalse(Store.lost(b(1..1), b(2..2))); assertTrue(Store.lost(b(1..4), b(5..9)))
+    }
     @Test fun parts_of_one_storm_keep_their_own_notes() {
         val h = 3600L; fun w(n: String, level: Int, a: Long, b: Long) = Warning(n, "Wind", level, a * h, b * h, "", "")
         val parts = listOf(w("1", 2, 12, 18), w("2", 3, 18, 20), w("3", 2, 20, 24)); val (show, told, _) = Notes.compare(parts, emptyList(), 2, "x", 11 * h)
