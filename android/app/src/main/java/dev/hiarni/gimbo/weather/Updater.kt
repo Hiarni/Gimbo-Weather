@@ -302,15 +302,21 @@ object Updater {
         }
     }
 
+    /** Nummer der laufenden Installation, 0: keine gemerkt (App neu gestartet), -2: wird gerade angelegt. */
+    @Volatile private var session = 0
+    /** Gehört die Meldung zur laufenden Installation? Eine verdrängte frühere meldet „abgebrochen“, das gilt nicht für die neue. */
+    internal fun mine(reported: Int, current: Int) = current == 0 || reported == -1 || reported == current
+
     private fun commit(ctx: Context, file: File) {
         val installer = ctx.packageManager.packageInstaller
+        session = -2
         installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             // Ab Android 12 darf sich eine App ohne erneute Rückfrage selbst aktualisieren (manche Hersteller fragen trotzdem)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
-        val id = installer.createSession(params)
+        val id = installer.createSession(params); session = id
         try {
             installer.openSession(id).use { session ->
                 session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -342,6 +348,7 @@ object Updater {
     /** Rückmeldung des Installers: Bestätigung öffnen oder Fehler zeigen. Erfolg beendet die App ohnehin (neue Version startet). */
     class UpdateReceiver : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
+            if (!mine(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1), session)) return
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")

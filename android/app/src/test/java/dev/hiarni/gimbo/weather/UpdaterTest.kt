@@ -55,6 +55,10 @@ class UpdaterTest {
         assertFalse("App war offen", done(UpdateState.Available(i), true)); assertFalse("andere Suche läuft", done(UpdateState.Checking, true)); assertFalse("andere Suche läuft", done(UpdateState.Checking, false))
         assertFalse("Netz weg beim Laden", done(UpdateState.Failed("", i), true, 1)); assertTrue("dreimal genügt", done(UpdateState.Failed("", i), true, Updater.TRIES)); assertFalse("Suche gescheitert", done(UpdateState.Failed("", null), true, Updater.TRIES))
     }
+    @Test fun alteInstallationStoertDieNeueNicht() {
+        assertFalse(Updater.mine(11, 12)); assertFalse("neue wird gerade angelegt", Updater.mine(11, -2)); assertTrue(Updater.mine(12, 12))
+        assertTrue("App neu gestartet", Updater.mine(11, 0)); assertTrue("ohne Nummer", Updater.mine(-1, 12))
+    }
     @Test fun fehlerDerSucheHeissenRichtig() {
         val limit = Updater.trouble("HTTP 403"); val server = Updater.trouble("HTTP 502"); val net = Updater.trouble("Unable to resolve host")
         assertEquals(3, setOf(limit, server, net).size); assertTrue("HTTP 502" in server); assertEquals(net, Updater.trouble(null))
