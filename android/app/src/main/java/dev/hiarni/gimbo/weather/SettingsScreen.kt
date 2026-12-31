@@ -292,11 +292,13 @@ internal class Restore(val asking: Boolean, val load: () -> Unit, val take: (Str
 @Composable
 internal fun rememberRestore(say: (String, Boolean) -> Unit, got: ((String) -> Unit)? = null): Restore {
     val act = androidx.activity.compose.LocalActivity.current; var asking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val here = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false; if (it) act?.let(Locate::follow) else say(t("Ohne die Erlaubnis bleibt „Mein Standort“, wo er in der Sicherung war", "Without permission, “My location” stays where it was in the backup"), true) }
+    fun full() = say(t("Geladen, aber nicht gespeichert. Ist der Speicher voll?", "Restored, but not saved. Is the storage full?"), true)
+    // Nicht gespeichert wiegt schwerer als der Standort: diese Meldung bleibt stehen
+    val here = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false; if (it) act?.let(Locate::follow) else thread { if (!Store.saved()) full() else say(t("Ohne die Erlaubnis bleibt „Mein Standort“, wo er in der Sicherung war", "Without permission, “My location” stays where it was in the backup"), true) } }
     // „Mein Standort“ gilt danach für hier, nicht für den Ort der Sicherung
     fun take(x: String): Boolean { if (runCatching { Store.restore(x) }.isFailure) { say(t("Die Sicherung ist beschädigt", "The backup is damaged"), true); return false }
         val list = Store.places.value; if (list.isEmpty()) say(t("Einstellungen geladen. Orte enthält die Sicherung keine.", "Settings restored. The backup contains no places."), true) else say(t("Geladen", "Restored"), false)
-        thread { if (!Store.saved()) say(t("Geladen, aber nicht gespeichert. Ist der Speicher voll?", "Restored, but not saved. Is the storage full?"), true) }
+        thread { if (!Store.saved()) full() }
         if (act != null && list.any { it.gps }) { if (Locate.allowed(act)) Locate.follow(act) else { asking = true; here.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) } }
         return true }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null && act != null) thread { val x = runCatching { act.contentResolver.openInputStream(u)!!.use { it.readUpTo(1_000_000) }.toString(Charsets.UTF_8) }.getOrNull()

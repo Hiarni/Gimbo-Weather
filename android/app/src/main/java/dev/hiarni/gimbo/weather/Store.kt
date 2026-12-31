@@ -62,6 +62,8 @@ object Store {
     }
     /** Liegen Orte und Einstellungen auf dem Gerät? Wartet auf laufende Schreibvorgänge; nicht im Oberflächen-Thread aufrufen. */
     fun saved(): Boolean = io.submit(java.util.concurrent.Callable { unsaved.isEmpty() }).get()
+    /** Was wegen vollem Speicher nicht geschrieben wurde, noch einmal versuchen: Vielleicht hat der Benutzer inzwischen Platz geschaffen. */
+    fun catchUp() { if (unsaved.isNotEmpty()) io.execute { if ("settings.json" in unsaved) write("settings.json", settings.value.json().toString()); if ("places.json" in unsaved) write("places.json", JSONArray(places.value.map { it.json() }).toString()) } }
 
     fun update(f: (Settings) -> Settings) {
         val before = settings.value; val s = f(before)

@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         setContent { WeatherTheme { Main(wish) } }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); wish.value = i }
-    override fun onStart() { super.onStart(); Hours.read(this); Locate.follow(this)
+    override fun onStart() { super.onStart(); Store.catchUp(); Hours.read(this); Locate.follow(this)
         Store.refreshAll(); Jobs.schedule(this)
         if (Store.settings.value.updates != "off") thread { Updater.checkIfDue(this) } }
 }
