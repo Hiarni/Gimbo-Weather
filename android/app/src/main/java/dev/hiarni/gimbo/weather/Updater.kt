@@ -357,7 +357,8 @@ object Updater {
                     @Suppress("DEPRECATION")
                     val info = infoOf(state)
                     val confirm = runCatching { intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) }.getOrNull()
-                    val shown = confirm != null && runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                    // CLEAR_TASK: Ein mit Home verlassener früherer Dialog käme sonst wieder nach vorn, und sein „Update“ gälte der verworfenen Installation
+                    val shown = confirm != null && runCatching { ctx.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }.isSuccess
                     // Verlässt man den Dialog mit Home, meldet Android nichts mehr: wieder den Knopf zeigen statt endlos „Wird installiert“
                     state = if (shown && info != null) UpdateState.Available(info)
                         else UpdateState.Failed(t("Bestätigung ließ sich nicht öffnen", "Couldn't open the confirmation"), info)
