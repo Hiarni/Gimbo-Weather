@@ -44,26 +44,32 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 <td width="50%" align="center"><img src="docs/karten/karte.png" alt="Radar über Mitteleuropa und Satellitenbild bei Nacht"><br><b>Radar und Satellit</b><br><sub>bis zwei Stunden voraus, nachts mit Stadtlichtern</sub></td>
 </tr>
 <tr>
+<td width="50%" align="center"><img src="docs/karten/ebenen.png" alt="Wind als Strömung über der Temperaturkarte, daneben Luftdrucklinien und das Wetter an einer angetippten Stelle"><br><b>Wind, Temperatur, Luftdruck</b><br><sub>frei kombinieren, antippen zeigt das Wetter dort</sub></td>
+<td width="50%" align="center"><img src="docs/karten/unterwegs.png" alt="Karte ohne Netz mit gespeicherter Vorhersage, daneben der Schalter in den Einstellungen"><br><b>Karte für unterwegs</b><br><sub>morgens im WLAN geladen, 48 Stunden ohne Netz</sub></td>
+</tr>
+<tr>
 <td width="50%" align="center"><img src="docs/karten/sturm.png" alt="Wirbelsturm von oben mit Zugbahn, Liste der stärksten Stürme"><br><b>Stürme verfolgen</b><br><sub>Zugbahn auf dem Tagesfoto, mit Archiv</sub></td>
-<td width="50%" align="center"><img src="docs/karten/rat.png" alt="Kleidung, bestes Zeitfenster, Vergleich mit gestern und vor einem Jahr"><br><b>Was heißt das für mich?</b><br><sub>Kleidung, Zeitfenster, Vergleich, Bergwetter</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="docs/karten/widgets.png" alt="Tagesbogen, Uhr, fünf Tage und Monat als Widgets"><br><b>Neun Widgets</b><br><sub>frei einzustellen, auch ohne Hintergrund</sub></td>
-<td width="50%" align="center"><img src="docs/karten/reise.png" alt="Vier Orte nebeneinander, das schönste Wetter je Tag markiert, daneben die Einstellungen"><br><b>Reiseansicht und Einstellungen</b><br><sub>wo ist es wann am schönsten? Alles in wenigen Gruppen</sub></td>
-</tr>
-<tr>
 <td width="50%" align="center"><img src="docs/karten/route.png" alt="Fahrt auf der Karte, eingefärbt nach Wetter, darunter die Stationen mit Uhrzeit"><br><b>Routenwetter</b><br><sub>was wartet wo, und wann geht es besser?</sub></td>
-<td width="50%" align="center"><img src="docs/karten/sicher.png" alt="Fächer der möglichen Höchstwerte und 15 Tage mit Spanne"><br><b>Wie sicher ist das?</b><br><sub>51 Rechnungen, je schmaler, desto sicherer</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/karten/hintergrund.png" alt="Landschaft mit Tagesbogen als Hintergrund des Startbildschirms, daneben das Wetterbild zum Teilen"><br><b>Lebendiger Hintergrund und Wetterbild</b><br><sub>am Startbildschirm oder zum Verschicken</sub></td>
+<td width="50%" align="center"><img src="docs/karten/rat.png" alt="Kleidung, nächste 24 Stunden, bestes Zeitfenster, Vergleich mit gestern und vor einem Jahr"><br><b>Was heißt das für mich?</b><br><sub>Kleidung, Zeitfenster, Vergleich</sub></td>
+<td width="50%" align="center"><img src="docs/karten/sicher.png" alt="Fächer der möglichen Höchstwerte, daneben 15 Tage mit einem aufgeklappten Tag"><br><b>Wie sicher ist das?</b><br><sub>51 Rechnungen; ein Tipp auf den Tag zeigt den Verlauf</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/reise.png" alt="Liste der gespeicherten Orte, daneben vier Orte im Vergleich mit dem schönsten Wetter je Tag"><br><b>Orte und Reiseansicht</b><br><sub>wo ist es wann am schönsten?</sub></td>
 <td width="50%" align="center"><img src="docs/karten/wasser.png" alt="Wassertemperatur und Wellen am Meer"><br><b>Meer und Seen</b><br><sub>Wassertemperatur, Wellen, Badeseen der Alpen</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/karten/unterwegs.png" alt="Karte ohne Netz mit gespeicherter Vorhersage, daneben der Schalter in den Einstellungen"><br><b>Karte für unterwegs</b><br><sub>morgens im WLAN geladen, 48 Stunden ohne Netz</sub></td>
+<td width="50%" align="center"><img src="docs/karten/hintergrund.png" alt="Landschaft mit Tagesbogen als Hintergrund des Startbildschirms, daneben das Wetterbild zum Teilen"><br><b>Lebendiger Hintergrund und Wetterbild</b><br><sub>am Startbildschirm oder zum Verschicken</sub></td>
+<td width="50%" align="center"><img src="docs/karten/einrichten.png" alt="Einstellungen eines Widgets mit Vorschau, daneben die Einstellungen der App"><br><b>Alles einstellbar</b><br><sub>jedes Widget für sich, die App in wenigen Gruppen</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/karten/hinweise.png" alt="Regen-Countdown auf dem Sperrbildschirm, daneben die Hinweise zum Ein- und Ausschalten"><br><b>Regen-Countdown und Hinweise</b><br><sub>jeder Hinweis einzeln schaltbar</sub></td>
 <td width="50%" align="center"><img src="docs/karten/ruhe.png" alt="Nachtruhe mit Uhrzeiten und Ausnahmen, daneben die Hintergrundläufe der letzten 24 Stunden"><br><b>Nachtruhe und Zuverlässigkeit</b><br><sub>nachts nur das Wichtige, und du siehst, ob alles läuft</sub></td>
 </tr>
 </table>
+
+<p align="center"><img src="docs/karten/widgets.png" width="960" alt="Alle neun Widgets: Uhr, Tagesbogen, Windrose, Regen und Warnungen, Tagesliste, fünf Tage, 24 Stunden, Radarbild, Monat"><br><b>Neun Widgets</b><br><sub>frei einzustellen, auch ohne Hintergrund</sub></p>
 
 <p align="center"><img src="docs/tablet.png" width="960" alt="Tablet im Querformat: Startseite und Karte"><br><b>Tablet und Querformat</b><br><sub>Leiste am Rand, Karten in zwei Spalten</sub></p>
 
@@ -82,20 +88,28 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 
 | Bereich | Was es tut |
 |---|---|
-| **Startseite** | Tagesbogen mit Zeitregler, fünf Tage, Regen auf die Viertelstunde (Alpenraum auf 1 km genau), Landschaft mit Regen, Schnee, Nebel, Gewitter und Mondphase |
-| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond, UV, Luftqualität, Pollen, Spanne aus 51 Modellläufen, Vergleich mehrerer Wettermodelle; die meisten Karten ausblendbar |
+| **Startseite** | Tagesbogen mit Zeitregler bis drei Tage voraus, fünf Tage, Regen auf die Viertelstunde (Alpenraum auf 1 km genau), Landschaft mit Regen, Schnee, Nebel, Gewitter und Mondphase. Seitlich wischen wechselt den Ort, nach unten ziehen lädt neu, nach oben wischen zeigt alles |
+| **Details** | 24 Stunden, 15 Tage, Wind, Luft, Sonne und Mond mit Goldener Stunde, UV, Luftqualität, Pollen, Polarlicht. Ein Tipp auf einen Tag zeigt den Verlauf mit Böen und Sonnenstunden; acht Karten lassen sich ausblenden |
+| **Wie sicher?** | Spanne aus 51 Modellläufen für 15 Tage, Vergleich von fünf Wettermodellen |
 | **Rat** | Kleidung und Lüften, bestes Zeitfenster für Laufen, Radfahren, Grillen, Wäsche und Sterne, Vergleich mit gestern und vor einem Jahr |
-| **Berg** | Schneefall- und Nullgradgrenze, Temperatur und Wind auf 1500 und 3000 m, Schneehöhe |
+| **Berg** | Schneefall- und Nullgradgrenze, Temperatur auf 1500 und 3000 m, Wind auf 3000 m, Schneehöhe und Neuschnee |
 | **Wasser** | Temperatur und Wellen am Meer, Temperatur von 77 Seen rund um die Alpen |
 | **Route** | Wetter entlang der Straße bis 48 Stunden voraus, gefährliche Abschnitte in Farbe, bessere Abfahrtszeit |
-| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur, Luftdruck, Abspielen, Wetter an jeder angetippten Stelle |
+| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus, danach das Modell bis 48 Stunden), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur und Luftdruck, frei kombinierbar und zum Abspielen |
+| **Antippen auf der Karte** | Zeigt das Wetter an jeder Stelle und speichert sie auf Wunsch als Ort |
 | **Karte für unterwegs** | Regen, Wind, Temperatur und Luftdruck für 48 Stunden, 250 km um den gewählten Ort, ohne Netz; Radar und Satellit auf Wunsch dazu |
-| **Stürme** | Aktive tropische Wirbelstürme, letzte 60 Tage und Archiv, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
-| **Hinweise** | Unwetter ab gewählter Stufe, Regen mit Countdown, Frost, Hitze, Pollen, Blitze im Umkreis von 40 km, Sturm in der Nähe, Polarlicht, Goldene Stunde, Morgenübersicht, Nachtruhe mit Ausnahmen, Anzeige der Hintergrundläufe |
-| **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat |
-| **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol, Wetterbild zum Teilen |
-| **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, wischen zum Wechseln, Reiseansicht zum Vergleichen, Standort nur ungefähr |
-| **Einstellungen** | Darstellung, Einheiten, Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch, Zuverlässigkeit, Sicherung von Hand und täglich |
+| **Stürme** | Aktive tropische Wirbelstürme mit Vorhersage, letzte 60 Tage und Archiv der 88 stärksten seit 2023, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
+| **Hinweise** | Unwetter ab gewählter Stufe für alle Orte, Regen, Frost, Hitze, Pollen nach Art, Blitze im Umkreis von 40 km, Wirbelsturm näher als 1000 km, Polarlicht, Goldene Stunde, Morgenübersicht |
+| **Regen-Countdown** | Zählt auf dem Sperrbildschirm, bis der Regen kommt oder aufhört; weggewischt bleibt er für diesen Regen still |
+| **Nachtruhe** | Beginn zwischen 21 und 0 Uhr, Ende zwischen 5 und 8 Uhr: nur Unwetter- und Sturmwarnungen, Regen, Blitze und Polarlicht als Ausnahme wählbar. Zum Aufstehen ist alles frisch geladen |
+| **Zuverlässigkeit** | Zeigt die Hintergrundläufe der letzten 24 Stunden und führt zur passenden Einstellung, wenn das Handy die App bremst |
+| **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat. Je Widget Ort, Schrift, Hintergrund, Deckkraft und Größe, auch von einem anderen übernommen |
+| **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol zu Radar, Route, Stürmen und Orten, Wetterbild zum Teilen |
+| **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, Standort nur ungefähr |
+| **Reiseansicht** | Alle Orte nebeneinander für zehn Tage, der schönste je Tag markiert |
+| **Einstellungen** | Hell, dunkel oder wie das System, Einheiten einzeln (°C/°F, km/h, m/s, Knoten, mph, Beaufort, mm/Zoll, hPa/inHg/mmHg), Uhrzeit wie am Handy, Wettermodell, Kartenqualität und Datenverbrauch |
+| **Sicherung** | Orte und Einstellungen von Hand oder täglich in einen Ordner deiner Wahl |
+| **Bedienung** | Für Bildschirmleser beschriftet, große Schrift, Handy quer und Tablet mit Leiste am Rand, Bewegung abschaltbar |
 | **Updates** | Von GitHub, automatisch, nur Hinweis oder aus, Changelog in der App |
 
 ## Was geht, was nicht

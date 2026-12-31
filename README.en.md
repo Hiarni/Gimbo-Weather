@@ -44,26 +44,32 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 <td width="50%" align="center"><img src="docs/en/karten/karte.png" alt="Radar over Central Europe and satellite image at night"><br><b>Radar and satellite</b><br><sub>up to two hours ahead, with city lights at night</sub></td>
 </tr>
 <tr>
+<td width="50%" align="center"><img src="docs/en/karten/ebenen.png" alt="Wind as a flow over the temperature map, next to it pressure lines and the weather at a tapped spot"><br><b>Wind, temperature, pressure</b><br><sub>combine them freely, tap for the weather there</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/unterwegs.png" alt="Offline map with saved forecast, next to it the switch in the settings"><br><b>Map for on the go</b><br><sub>loaded on Wi-Fi in the morning, 48 hours offline</sub></td>
+</tr>
+<tr>
 <td width="50%" align="center"><img src="docs/en/karten/sturm.png" alt="Cyclone from above with track, list of the strongest storms"><br><b>Follow storms</b><br><sub>track on the daily photo, with archive</sub></td>
-<td width="50%" align="center"><img src="docs/en/karten/rat.png" alt="Clothing, best time, comparison with yesterday and a year ago"><br><b>What does it mean for me?</b><br><sub>clothing, best times, comparison, mountain weather</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="docs/en/karten/widgets.png" alt="Day arc, clock, five days and month as widgets"><br><b>Nine widgets</b><br><sub>fully adjustable, even without background</sub></td>
-<td width="50%" align="center"><img src="docs/en/karten/reise.png" alt="Four places side by side, the nicest weather marked per day, next to it the settings"><br><b>Travel view and settings</b><br><sub>where is it nicest and when? Everything in a few groups</sub></td>
-</tr>
-<tr>
 <td width="50%" align="center"><img src="docs/en/karten/route.png" alt="Drive on the map, coloured by weather, stops with times below"><br><b>Route weather</b><br><sub>what is waiting where, and when is better?</sub></td>
-<td width="50%" align="center"><img src="docs/en/karten/sicher.png" alt="Fan of possible highs and 15 days with range"><br><b>How certain is this?</b><br><sub>51 runs, the narrower, the more certain</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/en/karten/hintergrund.png" alt="Landscape with day arc as home screen wallpaper, next to it the weather picture to share"><br><b>Live wallpaper and weather picture</b><br><sub>on your home screen or to send</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/rat.png" alt="Clothing, next 24 hours, best time, comparison with yesterday and a year ago"><br><b>What does it mean for me?</b><br><sub>clothing, best times, comparison</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/sicher.png" alt="Fan of possible highs, next to it 15 days with one day opened"><br><b>How certain is this?</b><br><sub>51 runs; tap a day for its course</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/reise.png" alt="List of saved places, next to it four places compared with the nicest weather per day"><br><b>Places and travel view</b><br><sub>where is it nicest and when?</sub></td>
 <td width="50%" align="center"><img src="docs/en/karten/wasser.png" alt="Water temperature and waves at the sea"><br><b>Sea and lakes</b><br><sub>water temperature, waves, lakes of the Alps</sub></td>
 </tr>
 <tr>
-<td width="50%" align="center"><img src="docs/en/karten/unterwegs.png" alt="Offline map with saved forecast, next to it the switch in the settings"><br><b>Map for on the go</b><br><sub>loaded on Wi-Fi in the morning, 48 hours offline</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/hintergrund.png" alt="Landscape with day arc as home screen wallpaper, next to it the weather picture to share"><br><b>Live wallpaper and weather picture</b><br><sub>on your home screen or to send</sub></td>
+<td width="50%" align="center"><img src="docs/en/karten/einrichten.png" alt="Settings of a widget with preview, next to it the settings of the app"><br><b>Everything adjustable</b><br><sub>each widget on its own, the app in a few groups</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/en/karten/hinweise.png" alt="Rain countdown on the lock screen, next to it the notices to switch on and off"><br><b>Rain countdown and notices</b><br><sub>each notice with its own switch</sub></td>
 <td width="50%" align="center"><img src="docs/en/karten/ruhe.png" alt="Quiet hours with times and exceptions, next to it the background runs of the last 24 hours"><br><b>Quiet hours and reliability</b><br><sub>only what matters at night, and you see that it works</sub></td>
 </tr>
 </table>
+
+<p align="center"><img src="docs/en/karten/widgets.png" width="960" alt="All nine widgets: clock, day arc, wind rose, rain and warnings, day list, five days, 24 hours, radar image, month"><br><b>Nine widgets</b><br><sub>fully adjustable, even without background</sub></p>
 
 <p align="center"><img src="docs/en/tablet.png" width="960" alt="Tablet in landscape: home page and map"><br><b>Tablet and landscape</b><br><sub>bar at the side, cards in two columns</sub></p>
 
@@ -82,20 +88,28 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 
 | Area | What it does |
 |---|---|
-| **Home page** | Day arc with time control, five days, rain by the quarter hour (1 km resolution in the Alps), landscape with rain, snow, fog, thunderstorms and moon phase |
-| **Details** | 24 hours, 15 days, wind, air, sun and moon, UV, air quality, pollen, range from 51 model runs, comparison of several weather models; most cards can be hidden |
+| **Home page** | Day arc with time control up to three days ahead, five days, rain by the quarter hour (1 km resolution in the Alps), landscape with rain, snow, fog, thunderstorms and moon phase. Swipe sideways to change the place, pull down to reload, swipe up to see everything |
+| **Details** | 24 hours, 15 days, wind, air, sun and moon with golden hour, UV, air quality, pollen, aurora. Tap a day for its course with gusts and sunshine hours; eight cards can be hidden |
+| **How certain?** | Range from 51 model runs for 15 days, comparison of five weather models |
 | **Advice** | Clothing and airing, best time for running, cycling, barbecue, laundry and stargazing, comparison with yesterday and a year ago |
-| **Mountain** | Snow line and freezing level, temperature and wind at 1500 and 3000 m, snow depth |
+| **Mountain** | Snow line and freezing level, temperature at 1500 and 3000 m, wind at 3000 m, snow depth and fresh snow |
 | **Water** | Temperature and waves at the sea, temperature of 77 lakes around the Alps |
 | **Route** | Weather along the road up to 48 hours ahead, dangerous stretches in colour, better departure time |
-| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature, pressure, playback, weather at any tapped spot |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany, then the model up to 48 hours), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature and pressure, freely combined and played back |
+| **Tap on the map** | Shows the weather at any spot and saves it as a place if you want |
 | **Map for on the go** | Rain, wind, temperature and pressure for 48 hours, 250 km around the selected place, offline; radar and satellite added if you want |
-| **Storms** | Active tropical cyclones, last 60 days and archive, track, strength, distance to your place, daily photos to scrub through |
-| **Notices** | Severe weather from the level you choose, rain with countdown, frost, heat, pollen, lightning within 40 km, storm nearby, aurora, golden hour, morning overview, quiet hours with exceptions, display of background runs |
-| **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month |
-| **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon, weather picture to share |
-| **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, swipe to switch, travel view to compare, approximate location only |
-| **Settings** | Look, units, clock format as on your phone, weather model, map quality and data use, reliability, backup by hand and daily |
+| **Storms** | Active tropical cyclones with forecast, last 60 days and an archive of the 88 strongest since 2023, track, strength, distance to your place, daily photos to scrub through |
+| **Notices** | Severe weather from the level you choose for all places, rain, frost, heat, pollen by type, lightning within 40 km, cyclone within 1000 km, aurora, golden hour, morning overview |
+| **Rain countdown** | Counts down on the lock screen until rain starts or stops; swiped away, it stays silent for that rain |
+| **Quiet hours** | Starting between 9 pm and midnight, ending between 5 and 8 am: only severe weather and storm warnings, with rain, lightning and aurora as optional exceptions. Everything is freshly loaded when you get up |
+| **Reliability** | Shows the background runs of the last 24 hours and leads to the right setting when your phone holds the app back |
+| **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month. Place, text, background, opacity and size per widget, or copied from another one |
+| **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon to radar, route, storms and places, weather picture to share |
+| **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, approximate location only |
+| **Travel view** | All places side by side for ten days, the nicest one marked per day |
+| **Settings** | Light, dark or like the system, units one by one (°C/°F, km/h, m/s, knots, mph, Beaufort, mm/inch, hPa/inHg/mmHg), clock format as on your phone, weather model, map quality and data use |
+| **Backup** | Places and settings by hand or daily to a folder of your choice |
+| **Ease of use** | Labelled for screen readers, large text, phone in landscape and tablet with a bar at the side, motion can be turned off |
 | **Updates** | From GitHub, automatic, notice only or off, changelog in the app |
 
 ## What works, what doesn't
