@@ -95,10 +95,10 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Berg** | Schneefall- und Nullgradgrenze, Temperatur auf 1500 und 3000 m, Wind auf 3000 m, Schneehöhe und Neuschnee |
 | **Wasser** | Temperatur und Wellen am Meer, Temperatur von 77 Seen rund um die Alpen |
 | **Route** | Wetter entlang der Straße bis 48 Stunden voraus, gefährliche Abschnitte in Farbe, bessere Abfahrtszeit |
-| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus, danach das Modell bis 48 Stunden), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur und Luftdruck, frei kombinierbar und zum Abspielen |
+| **Karte** | Radar (weltweit, in Deutschland und Umgebung bis 2 Stunden voraus, danach das Modell bis 48 Stunden), Satellit alle 10 Minuten, Wolkenfilm der letzten sechs Stunden, Tagesfoto, Blitze, Wind, Temperatur und Luftdruck, frei kombinierbar und zum Abspielen. Radar und Satellit laden gleichzeitig, das vorige Satellitenbild bleibt bis zum neuen stehen |
 | **Antippen auf der Karte** | Zeigt das Wetter an jeder Stelle und speichert sie auf Wunsch als Ort |
 | **Karte für unterwegs** | Regen, Wind, Temperatur und Luftdruck für 48 Stunden, 250 km um den gewählten Ort, ohne Netz; Radar und Satellit auf Wunsch dazu |
-| **Stürme** | Aktive tropische Wirbelstürme mit Vorhersage, letzte 60 Tage und Archiv der 88 stärksten seit 2023, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen |
+| **Stürme** | Aktive tropische Wirbelstürme mit Vorhersage, letzte 60 Tage und Archiv der 88 stärksten seit 2023, Zugbahn, Stärke, Entfernung zu deinem Ort, Tagesfotos zum Durchziehen. Liste und Zugbahnen vom letzten Mal sind gleich beim Öffnen da |
 | **Hinweise** | Unwetter ab gewählter Stufe für alle Orte, Regen, Frost, Hitze, Pollen nach Art, Blitze im Umkreis von 40 km, Wirbelsturm näher als 1000 km, Polarlicht, Goldene Stunde, Morgenübersicht |
 | **Regen-Countdown** | Zählt auf dem Sperrbildschirm, bis der Regen kommt oder aufhört; weggewischt bleibt er für diesen Regen still |
 | **Nachtruhe** | Beginn zwischen 21 und 0 Uhr, Ende zwischen 5 und 8 Uhr: nur Unwetter- und Sturmwarnungen, Regen, Blitze und Polarlicht als Ausnahme wählbar. Zum Aufstehen ist alles frisch geladen |
@@ -127,7 +127,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Privat:** kein Konto, keine Werbung, keine Telemetrie. Koordinaten werden vor jeder Abfrage auf rund 1 km gerundet, der Standort wird nur bei geöffneter App abgefragt. Alle Verbindungen stehen in **Einstellungen › Datenschutz**.
 - **Wenige Berechtigungen:** Internet und Netzstatus, Benachrichtigungen, ungefährer Standort auf Wunsch, Start nach dem Einschalten und das Installieren der eigenen Updates.
 - **Sparsam:** kein Dauerdienst. Bei sicher trockenem Wetter lädt die App seltener, für nicht gewählte Orte ohne Widget nur alle paar Stunden. Im Energiesparmodus ruhen Regen und Schnee in der Landschaft.
-- **Ohne Netz** bleibt der letzte Stand sichtbar, mit Uhrzeit.
+- **Ohne Netz** bleibt der letzte Stand sichtbar, mit Uhrzeit. Auch Sturmliste, angesehene Zugbahnen und das letzte Satellitenbild bleiben da.
 - **Updates** werden erst nach Prüfung von Prüfsumme und Signatur installiert.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>

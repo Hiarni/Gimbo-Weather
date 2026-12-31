@@ -12,6 +12,31 @@
 
 </div>
 
+## 1.1.2
+
+- Maps load faster: radar and satellite arrive at the same time instead of one after the other, and the previous satellite image stays until the new one is there
+- Storms appear at once: the list and tracks from last time show as soon as you open them and stay available offline
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-10.svg" alt="10 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Map-10B981?style=flat-square" alt="Map"></picture> | The time on the satellite image always matches the image shown. Until now it was ten minutes too recent half of the time |
+| <picture><img src="https://img.shields.io/badge/Storms-8B5CF6?style=flat-square" alt="Storms"></picture> | If a storm stays open for a long time, the map fetches a fresh satellite image when you return |
+| <picture><img src="https://img.shields.io/badge/Places-F59E0B?style=flat-square" alt="Places"></picture> | A new place shows its weather right away and no longer waits for warnings and air quality |
+| <picture><img src="https://img.shields.io/badge/Widgets-EC4899?style=flat-square" alt="Widgets"></picture> | The radar widget now shows clouds beneath the rain in East Asia and Australia too |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Automatic updates wait until the app is closed instead of ending it while you use it |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If the connection drops during an automatic update, the app tries again the same day |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A cancelled earlier installation no longer shows up as an error of the new one |
+| <picture><img src="https://img.shields.io/badge/Backup-14B8A6?style=flat-square" alt="Backup"></picture> | After restoring a backup, “My location” means where you are now. If the permission is missing, the app asks for it |
+| <picture><img src="https://img.shields.io/badge/Backup-14B8A6?style=flat-square" alt="Backup"></picture> | If most places are suddenly missing from the daily backup, the previous one stays in the folder with its date |
+| <picture><img src="https://img.shields.io/badge/Backup-14B8A6?style=flat-square" alt="Backup"></picture> | If storage is full, the app says that the restored backup was not saved |
+
+</details>
+
 ## 1.1.1
 
 - The colour scale of the temperature map is right: 0° now sits below the colour the map shows at 0°

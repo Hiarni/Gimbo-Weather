@@ -12,6 +12,31 @@
 
 </div>
 
+## 1.1.2
+
+- Karten laden schneller: Radar und Satellit kommen gleichzeitig statt nacheinander, und das vorige Satellitenbild bleibt stehen, bis das neue da ist
+- Stürme sind sofort da: Liste und Zugbahnen vom letzten Mal erscheinen gleich beim Öffnen und bleiben auch ohne Netz
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-de-10.svg" alt="10 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Karte-10B981?style=flat-square" alt="Karte"></picture> | Die Uhrzeit am Satellitenbild passt immer zum gezeigten Bild. Bisher war sie die Hälfte der Zeit zehn Minuten zu neu |
+| <picture><img src="https://img.shields.io/badge/St%C3%BCrme-8B5CF6?style=flat-square" alt="Stürme"></picture> | Bleibt ein Sturm lange offen, holt die Karte beim Zurückkehren ein frisches Satellitenbild |
+| <picture><img src="https://img.shields.io/badge/Orte-F59E0B?style=flat-square" alt="Orte"></picture> | Ein neuer Ort zeigt sein Wetter sofort und wartet nicht mehr auf Warnungen und Luftwerte |
+| <picture><img src="https://img.shields.io/badge/Widgets-EC4899?style=flat-square" alt="Widgets"></picture> | Das Radar-Widget zeigt auch in Ostasien und Australien Wolken unter dem Regen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Automatische Updates warten, bis die App geschlossen ist, statt sie mitten in der Benutzung zu beenden |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Bricht das Netz beim automatischen Update ab, versucht es die App noch am selben Tag wieder |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Eine abgebrochene frühere Installation erscheint nicht mehr als Fehler der neuen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-14B8A6?style=flat-square" alt="Sicherung"></picture> | „Mein Standort“ gilt nach dem Laden einer Sicherung für den jetzigen Punkt. Fehlt die Erlaubnis dafür, fragt die App danach |
+| <picture><img src="https://img.shields.io/badge/Sicherung-14B8A6?style=flat-square" alt="Sicherung"></picture> | Fehlen in der täglichen Sicherung plötzlich die meisten Orte, bleibt der vorige Stand mit Datum im Ordner liegen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-14B8A6?style=flat-square" alt="Sicherung"></picture> | Ist der Speicher voll, sagt die App, dass die geladene Sicherung nicht gespeichert wurde |
+
+</details>
+
 ## 1.1.1
 
 - Die Farbskala der Temperaturkarte stimmt: 0° steht jetzt unter der Farbe, die die Karte bei 0° zeigt

@@ -95,10 +95,10 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Mountain** | Snow line and freezing level, temperature at 1500 and 3000 m, wind at 3000 m, snow depth and fresh snow |
 | **Water** | Temperature and waves at the sea, temperature of 77 lakes around the Alps |
 | **Route** | Weather along the road up to 48 hours ahead, dangerous stretches in colour, better departure time |
-| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany, then the model up to 48 hours), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature and pressure, freely combined and played back |
+| **Map** | Radar (worldwide, up to 2 hours ahead in and around Germany, then the model up to 48 hours), satellite every 10 minutes, cloud film of the last six hours, daily photo, lightning, wind, temperature and pressure, freely combined and played back. Radar and satellite load at the same time, the previous satellite image stays until the new one is there |
 | **Tap on the map** | Shows the weather at any spot and saves it as a place if you want |
 | **Map for on the go** | Rain, wind, temperature and pressure for 48 hours, 250 km around the selected place, offline; radar and satellite added if you want |
-| **Storms** | Active tropical cyclones with forecast, last 60 days and an archive of the 88 strongest since 2023, track, strength, distance to your place, daily photos to scrub through |
+| **Storms** | Active tropical cyclones with forecast, last 60 days and an archive of the 88 strongest since 2023, track, strength, distance to your place, daily photos to scrub through. The list and tracks from last time are there as soon as you open them |
 | **Notices** | Severe weather from the level you choose for all places, rain, frost, heat, pollen by type, lightning within 40 km, cyclone within 1000 km, aurora, golden hour, morning overview |
 | **Rain countdown** | Counts down on the lock screen until rain starts or stops; swiped away, it stays silent for that rain |
 | **Quiet hours** | Starting between 9 pm and midnight, ending between 5 and 8 am: only severe weather and storm warnings, with rain, lightning and aurora as optional exceptions. Everything is freshly loaded when you get up |
@@ -127,7 +127,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Private:** no account, no ads, no telemetry. Coordinates are rounded to about 1 km before every request, and your location is only read while the app is open. All connections are listed under **Settings › Privacy**.
 - **Few permissions:** internet and network state, notifications, approximate location if you want it, starting after a reboot and installing the app's own updates.
 - **Economical:** no permanent service. The app loads less often when it is sure to stay dry, and only every few hours for places that are neither selected nor in a widget. In battery saver mode, rain and snow in the landscape rest.
-- **Without a connection** the last data stays visible, with its time.
+- **Without a connection** the last data stays visible, with its time. The storm list, tracks you have viewed and the latest satellite image stay too.
 - **Updates** are only installed after checksum and signature have been verified.
 
 <p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Weather"></p>
