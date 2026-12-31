@@ -104,13 +104,13 @@ fun MapScreen(bottom: Dp) {
             val next = all[run[(k + 1) % run.size]]; m.await(next.source); time = next.time } } }
 
     // Modellgitter: laden, sobald gebraucht und der Ausschnitt kurz steht
-    var recalled by remember { mutableStateOf(false) }; var kept by remember { mutableStateOf<Pair<Grid, Long>?>(null) }
+    var kept by remember { mutableStateOf<Pair<Grid, Long>?>(null) }
     var grid by remember { mutableStateOf(MapMemory.grid) }; var gridBusy by remember { mutableStateOf(false) }; var gridBad by remember { mutableStateOf(false) }
     val needGrid = gridOn || (radarOn && frame != null && frame.source == null)
-    LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600) {
+    // Vom letzten Mal: gleich zeigen, das neue kommt nach. Eigener Schritt, sonst läse jede Bewegung der Karte die Datei neu
+    LaunchedEffect(needGrid) { if (needGrid && grid == null && kept == null) kept = withContext(Dispatchers.IO) { Grid.kept(ctx) } }
+    LaunchedEffect(needGrid, m.x, m.y, m.z, now / 3600, kept) {
         if (!needGrid) { gridBad = false; return@LaunchedEffect }
-        // Vom letzten Mal: gleich zeigen, das neue kommt nach
-        if (grid == null && !recalled) kept = withContext(Dispatchers.IO) { Grid.kept(ctx) }.also { recalled = true }
         if (grid == null) kept?.takeIf { (k, _) -> k.has(m.x, m.y) }?.let { (k, at) -> grid = k; MapMemory.grid = k; MapMemory.gridAt = at }
         delay(350); if (m.w == 0f) return@LaunchedEffect
         val hw = m.w / m.world / 2; val hh = m.h / m.world / 2; val g = grid

@@ -227,7 +227,7 @@ private fun StormMap(base: Storm, bottom: Dp, close: (() -> Unit)?) {
     LaunchedEffect(s) { if (s.track.size > view.seen) { view.seen = s.track.size; m.go(a.lat, a.lon, m.z) } }
     val fresh = nowSec() - a.time < 12 * 3600; val shot = Storms.photoDay(a.time, nowSec())
     // Laufende Stürme im Wetterbild von jetzt, vergangene im Tagesfoto ihres Tages
-    val look = remember(shot, fresh, a.forecast) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
+    val look = remember(shot, fresh, a.forecast, Sources.satTime()) { listOf(if (fresh || a.forecast) Sources.satellite() else Sources.photo(shot)) }
     val still = !Store.settings.value.motion
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1F2C))) {
         WeatherMap(m, MapLook(look, null), Modifier.fillMaxSize(), u, description = t("Zugbahn von ${s.name}", "Track of ${s.name}")) { c, st, time -> Storms.draw(c, st, s, i, time, still) }

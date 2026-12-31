@@ -37,6 +37,10 @@ class LoadTest {
     @Test fun map_looks_again_when_others_loaded_or_the_net_was_gone() { val old = MapMemory.past; val at = MapMemory.pastAt
         try { val mine = listOf(Frame(1, null, "")); MapMemory.past = mine; MapMemory.pastAt = now - 7; assertFalse(Radar.stale(mine, false, now)); assertTrue(Radar.stale(mine, true, now)); assertTrue(Radar.stale(listOf(Frame(0, null, "")), false, now)); assertTrue(Radar.stale(emptyList(), false, now)); assertTrue(Radar.stale(mine, false, now + 300)) }
         finally { MapMemory.past = old; MapMemory.pastAt = at } }
+    @Test fun widget_gets_clouds_where_the_satellite_ends_early() { val s = Sources.satellite(Sources.satTime(now), 0, false)
+        // Tokio, Sydney (Himawari bis 6), New York (GOES bis 7), Wien: Stufe 7 gewünscht, so rechnet das Widget; je 2 × 2 Kacheln
+        for ((x, y, z) in listOf(Triple(112, 50, 6), Triple(116, 76, 6), Triple(36, 48, 7), Triple(68, 44, 7))) { val w = s.there(listOf(0, 1).flatMap { a -> listOf(0, 1).map { b -> intArrayOf(7, x + a, y + b) } })
+            assertEquals(if (z == 6) 1 else 4, w.size); assertTrue(w.all { (k, a, b) -> k == z && s.url(k, a, b).isNotEmpty() }) } }
     @Test fun every_service_has_room() { for (h in listOf("view.eumetsat.int", "gibs.earthdata.nasa.gov", "tilecache.rainviewer.com", "maps.dwd.de", "x")) assertTrue(Tiles.room(h) in 1..12) }
 
     @Test fun answers_are_kept_for_a_while() { val d = File.createTempFile("keep", "").let { it.delete(); it.mkdirs(); it }

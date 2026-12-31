@@ -37,6 +37,10 @@ class TileSource(val id: String, val minZ: Int, val maxZ: Int, val px: Int, val 
                  /** Nur zeigen, was schon auf dem Gerät liegt. */ val kept: Boolean = false, val url: (z: Int, x: Int, y: Int) -> String) {
     /** Dieselbe Quelle, nur mit den gespeicherten Stufen. */
     fun only(z: IntRange) = TileSource(id, maxOf(minZ, z.first), minOf(maxZ, z.last), px, clean, alt, coarse, url = url)
+    /** Um so viele Stufen gröber gibt es die Kachel (GOES endet bei 7, Himawari bei 6), -1: gar nicht. */
+    fun coarser(z: Int, x: Int, y: Int): Int { for (u in 0..5) { if (z - u < minZ) return -1; if (url(z - u, x shr u, y shr u).isNotEmpty()) return u }; return -1 }
+    /** Die Kacheln, die es für [want] wirklich gibt, jede einmal. */
+    fun there(want: List<IntArray>) = want.mapNotNull { (z, x, y) -> val u = coarser(z, x, y); if (u < 0) null else Triple(z - u, x shr u, y shr u) }.distinct().map { (z, x, y) -> intArrayOf(z, x, y) }
     /** Dieselbe Quelle für das Widget: ohne voriges Bild, und die App merkt sich die Aufnahme nicht. */
     fun quiet() = TileSource(id, minZ, maxZ, px, clean, alt, coarse, block, url = url)
 }

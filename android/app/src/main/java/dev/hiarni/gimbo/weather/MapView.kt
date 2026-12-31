@@ -184,10 +184,9 @@ class MapPainter {
             dst.set(left, top, (left + size).toFloat() + .6f, (top + size).toFloat() + .6f)
             var b = Tiles.get(s, z, q[1], q[2])
             if (b != null) { c.drawBitmap(b, null, dst, image); continue }
-            // Die Quelle endet bei einer gröberen Stufe (GOES 7, Himawari 6): deren Kachel nehmen
+            // Wo die Quelle gröber endet, deren Kachel nehmen
             fun part(b: Bitmap, up: Int) { val n = b.width shr up; if (n > 0) { val sx = (q[1] and (1 shl up) - 1) * n; val sy = (q[2] and (1 shl up) - 1) * n; src.set(sx, sy, sx + n, sy + n); c.drawBitmap(b, src, dst, image) } }
-            var up0 = 0; while (up0 <= 5 && z - up0 >= s.minZ && s.url(z - up0, q[1] shr up0, q[2] shr up0).isEmpty()) up0++
-            if (up0 > 5 || z - up0 < s.minZ) continue
+            val up0 = s.coarser(z, q[1], q[2]); if (up0 < 0) continue
             val e = z - up0; val ex = q[1] shr up0; val ey = q[2] shr up0; if (up0 > 0) { b = Tiles.get(s, e, ex, ey); if (b != null) { part(b, up0); continue } }
             open++; want += s to intArrayOf(e, ex, ey)
             // Bis das neue Bild da ist, das vorige zeigen; kommt keines, lieber nichts als alte Wolken unter neuer Uhrzeit
@@ -206,7 +205,8 @@ class MapPainter {
         image.alpha = 255
     }
 
-    fun wanted(m: MapState, s: TileSource, bias: Double) = visible(m, level(m, s, bias)).map { s to wrap(it) }
+    /** Kacheln für diesen Ausschnitt, wo die Quelle gröber endet, deren gröbste. */
+    fun wanted(m: MapState, s: TileSource, bias: Double) = visible(m, level(m, s, bias)).map(::wrap).let(s::there).map { s to it }
 
     fun draw(c: Canvas, m: MapState, look: MapLook, bias: Double, units: Units, temp: Bitmap?, rain: Bitmap?, press: List<Pair<Int, FloatArray>>, label: ((Double, Double) -> String)? = null) {
         val want = ArrayList<Pair<TileSource, IntArray>>()
