@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -162,9 +163,9 @@ fun MapScreen(bottom: Dp) {
                     if (time != 0L && i != nowIndex) Text(t("Jetzt", "Now"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable { play = false; time = 0 }.padding(horizontal = 12.dp, vertical = 12.dp))
                 }
                 if (!low) {
-                    if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E), listOf(t("Leicht", "Light"), t("Mäßig", "Moderate"), t("Stark", "Heavy")))
+                    if (radarOn) Legend(listOf(0xFF8FD3F0, 0xFF2A8FD0, 0xFF0A5FA8, 0xFFFFE04A, 0xFFFF9A2E, 0xFFE0262E).mapIndexed { i, x -> i / 5f to Color(x) }, listOf(0f to t("Leicht", "Light"), .5f to t("Mäßig", "Moderate"), 1f to t("Stark", "Heavy")))
                     if ("flash" in on) Text(t("Blitze um ${at(Sources.flashTime(now))}: Europa, Afrika, Nahost (EUMETSAT)", "Lightning at ${at(Sources.flashTime(now))}: Europe, Africa, Middle East (EUMETSAT)"), color = Color(0xFFFFE45C), fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp, top = 6.dp))
-                    if ("temp" in on) Legend(listOf(0xFF7B4FC9, 0xFF3D6BE0, 0xFF4FC3E8, 0xFF5FCF8C, 0xFFF4D35E, 0xFFF08A3C, 0xFFD43D4F), listOf(u.temp(-30.0), u.temp(0.0), u.temp(38.0)))
+                    if ("temp" in on) Legend(Grid.tempScale.map { it.first to Color(it.second) }, Grid.tempMarks.map { Grid.tempAt(it) to u.temp(it.toDouble()) })
                     val credit = listOfNotNull(if ("photo" in on) t("Foto: NASA, ${LocalDate.now(ZoneOffset.UTC).minusDays(1).let { "${it.dayOfMonth}.${it.monthValue}." }}", "Photo: NASA, yesterday") else if (sat != null && "sat" in on) t("Satellit: EUMETSAT, NASA", "Satellite: EUMETSAT, NASA") + if (film) "" else ", ${at(Sources.satTime(shots?.radarAt ?: now))}" else null, if (needGrid) t("Modell: Open-Meteo", "Model: Open-Meteo") else null).joinToString(" · ")
                     if (credit.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) { Text(credit, color = Color.White.copy(alpha = .62f), fontSize = 11.sp, modifier = Modifier.weight(1f).padding(start = 12.dp, top = 6.dp))
                         if (trip == null && radarOn && !gridOn && "sat" in on) Text(t("Wolkenfilm", "Cloud film"), color = Color(0xFF9ADBFA), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { toggle("radar", false); time = 1; play = true }.padding(horizontal = 12.dp, vertical = 12.dp)) }
@@ -191,10 +192,11 @@ fun stamp(time: Long, now: Long, offset: Int): String {
 private fun Note(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) = Row(Modifier.padding(horizontal = 14.dp).clip(CircleShape).background(MapPanel).padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     if (icon != null) Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp)); Text(text, color = Color.White, fontSize = 13.sp) }
 
+/** Farben und Beschriftung jeweils mit ihrer Stelle auf der Skala, 0 bis 1. */
 @Composable
-private fun Legend(colors: List<Long>, labels: List<String>) = Column(Modifier.padding(start = 12.dp, top = 6.dp)) {
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Brush.horizontalGradient(colors.map { Color(it) })))
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { for (l in labels) Text(l, color = Color.White.copy(alpha = .8f), fontSize = 11.sp) }
+private fun Legend(colors: List<Pair<Float, Color>>, labels: List<Pair<Float, String>>) = Column(Modifier.padding(start = 12.dp, top = 6.dp)) {
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Brush.horizontalGradient(*colors.toTypedArray())))
+    Box(Modifier.fillMaxWidth()) { for ((at, l) in labels) Text(l, color = Color.White.copy(alpha = .8f), fontSize = 11.sp, modifier = Modifier.align(BiasAbsoluteAlignment(at * 2 - 1, 0f))) }
 }
 
 @Composable

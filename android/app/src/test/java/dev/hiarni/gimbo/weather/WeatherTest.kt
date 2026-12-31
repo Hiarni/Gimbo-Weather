@@ -174,6 +174,11 @@ class WeatherTest {
         // Westwind weht nach Osten, Nordwind nach unten
         assertTrue(g.fields["u"]!![0][5] > 9.9); assertTrue(g.fields["v"]!![1][5] > 9.9); assertEquals(1, g.index(3000)); assertTrue(g.covers(.45, .35, .55, .45)); assertFalse(g.covers(.35, .35, .55, .45))
     }
+    /** Auf der Farbskala steht jede Temperatur unter der Farbe, die die Karte für sie zeichnet. */
+    @Test fun temperature_scale_matches_the_map() { val s = Grid.tempScale; assertEquals(0f, s.first().first, 0f); assertEquals(1f, s.last().first, 0f)
+        for (v in listOf(-30f, -20f, -5f, 0f, 4f, 9f, 12f, 22f, 38f)) { val at = Grid.tempAt(v); val i = s.indexOfLast { it.first <= at }.coerceAtMost(s.size - 2); val (p, a) = s[i]; val (q, b) = s[i + 1]; val c = Grid.tempColor(v)
+            for (h in listOf(16, 8, 0)) assertEquals("$v", (a shr h and 255) + ((b shr h and 255) - (a shr h and 255)) * (at - p) / (q - p), (c shr h and 255).toFloat(), 1.5f) }
+        assertEquals(listOf(-30f, 0f, 38f), Grid.tempMarks) }
     @Test fun contour_lies_on_the_level() { val g = grid { x, _ -> x.toDouble() }; val c = Grid.contour(g.smooth(g.fields["temp"]!![0]), 5.02f); assertTrue(c.size >= 4 * 60); for (i in c.indices step 2) assertEquals(.502f, c[i], .004f) }
     @Test fun atlas() {
         val dir = File("src/main/assets"); val r = Atlas.read(DataInputStream(File(dir, "borders.bin").inputStream().buffered())); assertTrue(r.size > 1000); assertTrue(r.all { it.l >= 0 && it.r <= 1 })

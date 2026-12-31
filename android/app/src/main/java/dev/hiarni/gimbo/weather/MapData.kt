@@ -92,6 +92,10 @@ class Grid(val x0: Double, val y0: Double, val x1: Double, val y1: Double, val t
         private fun ramp(k: List<Pair<Float, Int>>, v: Float): Int { var i = 0; while (i < k.size - 2 && v > k[i + 1].first) i++; val t = ((v - k[i].first) / (k[i + 1].first - k[i].first)).coerceIn(0f, 1f)
             fun ch(s: Int) = ((k[i].second shr s and 255) * (1 - t) + (k[i + 1].second shr s and 255) * t).toInt()
             return (ch(16) shl 16) or (ch(8) shl 8) or ch(0) }
+        /** Stelle einer Temperatur auf der Farbskala, 0 bis 1. Die Skala nimmt dieselben Stufen wie die Karte. */
+        fun tempAt(v: Float) = (v - TEMP.first().first) / (TEMP.last().first - TEMP.first().first)
+        val tempScale get() = TEMP.map { tempAt(it.first) to tempColor(it.first) }
+        val tempMarks get() = listOf(TEMP.first().first, 0f, TEMP.last().first)
         fun tempColor(v: Float) = 0xFF000000.toInt() or ramp(TEMP, v)
         fun rainColor(v: Float) = if (v < .05f) 0 else ((130 + 100 * (v / 3).coerceAtMost(1f)).toInt() shl 24) or ramp(RAIN, v)
 
