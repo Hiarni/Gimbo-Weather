@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.3.0
+
+- Settings › Reliability now names the reason when your phone has loaded nothing in the background for a while: offline, with times on Android 16 and later, or stopped by the phone. It adds the right advice, on Xiaomi phones with a button to autostart
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Reliability-22C55E?style=flat-square" alt="Reliability"></picture> | After a long gap the last bar is only full once the app has really loaded again. Opening the app used to be enough |
+| <picture><img src="https://img.shields.io/badge/Reliability-22C55E?style=flat-square" alt="Reliability"></picture> | The page no longer suggests setting the battery to “Unrestricted” when it already is |
+| <picture><img src="https://img.shields.io/badge/Display-8B5CF6?style=flat-square" alt="Display"></picture> | With very large text the labels of the bottom bar are fully readable again |
+
+</details>
+
 ## 1.2.1
 
 - Two phones can back up to the same folder: it no longer gains another file every day, and if places vanish on one phone, its previous state is kept

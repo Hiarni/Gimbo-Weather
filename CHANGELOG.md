@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.3.0
+
+- Einstellungen › Zuverlässigkeit nennt jetzt den Grund, wenn das Handy im Hintergrund länger nichts geladen hat: kein Netz, mit Uhrzeit ab Android 16, oder vom Handy beendet. Dazu kommt der passende Rat, auf Xiaomi-Handys mit Knopf zum Autostart
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Weather@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Zuverl%C3%A4ssigkeit-22C55E?style=flat-square" alt="Zuverlässigkeit"></picture> | Nach einer langen Lücke zeigt der letzte Balken erst dann einen vollen Strich, wenn wirklich wieder geladen wurde. Bisher genügte es, die App zu öffnen |
+| <picture><img src="https://img.shields.io/badge/Zuverl%C3%A4ssigkeit-22C55E?style=flat-square" alt="Zuverlässigkeit"></picture> | Die Seite rät nicht mehr dazu, den Akku auf „Nicht eingeschränkt“ zu stellen, wenn das schon so eingestellt ist |
+| <picture><img src="https://img.shields.io/badge/Darstellung-8B5CF6?style=flat-square" alt="Darstellung"></picture> | Bei sehr großer Schrift ist die Beschriftung der unteren Leiste wieder ganz zu lesen |
+
+</details>
+
 ## 1.2.1
 
 - Zwei Handys können in denselben Ordner sichern: Dort entsteht nicht mehr jeden Tag eine weitere Datei, und verschwinden auf einem die Orte, bleibt sein voriger Stand erhalten
