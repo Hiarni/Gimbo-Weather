@@ -130,8 +130,15 @@ class RunsTest {
         // Uhrzeit unbekannt: war das Handy aus, kann es auch daran liegen
         assertEquals(0, Runs.slots(l, now, now - 600, listOf(Runs.Gap(gap.from, gap.to, true, false)), hour).count { it == Runs.Slot.KILL }) }
 
+    @Test fun only_a_real_stop_gives_the_time() { val t = now - 9000
+        assertEquals(t + 50, Runs.stopped(listOf(t + 90 to "remove task", t + 80 to "kill background", t + 70 to "stop x due to installPackageLI", t + 50 to "[FORCE STOP] stop x due to from pid 1", t + 10 to "stop x"), t, now))
+        assertNull(Runs.stopped(listOf(t - 1 to "stop x", now + 5 to "stop x", t + 5 to ""), t, now)); assertNull(Runs.stopped(emptyList(), t, now)) }
+
+    @Test fun savings_start_the_trust_anew() { assertEquals(0, Runs.since(false, now - 500, now)); assertEquals(now, Runs.since(true, 0, now)); assertEquals(now - 500, Runs.since(true, now - 500, now)); assertEquals(now, Runs.since(true, now + 500, now)) }
+
     @Test fun the_text_names_what_the_strip_shows() { fun o(vararg g: Runs.Gap) = Runs.outage(g.toList(), now)?.let { (now - it.from) / 60 to (now - it.to) / 60 }
         assertEquals(420L to 180L, o(ago(2580, 1500), ago(420, 180))) // der längere ist über einen Tag her
+        assertEquals(400L to 180L, o(ago(1900, 1430), ago(400, 180))) // ragt nur noch zehn Minuten herein
         assertEquals(180L to 0L, o(ago(660, 300), ago(180, 0))); assertEquals(660L to 300L, o(ago(660, 300), ago(5, 0))) // gerade offline, aber erst seit Kurzem
         assertEquals(300L to 100L, o(ago(300, 200), ago(195, 100))); assertNull(o(ago(300, 200, true)))
         val l = runs(*each(30, 1500, 1200), *each(30, 900, 600), *each(30, 200, 0)); val a = ago(1190, 905, true); val b = ago(590, 205, true); val late = ago(20, 18, true)

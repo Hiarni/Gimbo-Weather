@@ -54,14 +54,18 @@ object Runs {
      */
     @Synchronized fun learn(c: Context) { runCatching { val id = Jobs.ID; val js = c.getSystemService(JobScheduler::class.java); val now = nowSec(); val last = marks().lastOrNull() ?: return
         val open = free(c) && c.getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-        val old = Store.prefs.getLong("runOpen", 0); val since = if (!open) 0 else if (old in 1..now) old else now; if (since != old) Store.prefs.edit().putLong("runOpen", since).apply()
-        val more = if (js.getPendingJob(id) == null) { if (last.every == 0) return; val at = if (Build.VERSION.SDK_INT >= 30) c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED && it.description?.contains("remove task") != true }?.let { it.timestamp / 1000 }?.takeIf { it in last.time..now } else null
+        val old = Store.prefs.getLong("runOpen", 0); val since = since(open, old, now); if (since != old) Store.prefs.edit().putLong("runOpen", since).apply()
+        val more = if (js.getPendingJob(id) == null) { if (last.every == 0) return; val at = if (Build.VERSION.SDK_INT >= 30) c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).filter { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED }.map { it.timestamp / 1000 to it.description.orEmpty() }.let { stopped(it, last.time, now) } else null
                 listOf(Gap(at ?: last.time, now, true, at != null)) }
             else if (Build.VERSION.SDK_INT >= 36 && open) offline(js.getPendingJobReasonsHistory(id).map { it.timestampMillis / 1000 to (JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY in it.pendingJobReasons) }, now, since)
             else return
         if (more.isNotEmpty()) Store.prefs.edit().putString("runGaps", gapText(join(gaps(Store.prefs.getString("runGaps", "")!!), more, now))).apply() } }
-    /** Der Netzausfall, den der Text nennt: ein noch laufender ab einer Stunde, sonst der längste der letzten 24 Stunden. Kurzes Aufflackern des Netzes zählt nicht. */
-    internal fun outage(l: List<Gap>, now: Long): Gap? { val m = merge(l.filter { !it.kill && it.to > now - 86400 && it.from <= now }, 600); return m.lastOrNull { it.to >= now - 60 && it.to - it.from >= 3600 } ?: m.maxByOrNull { it.to - it.from } }
+    /** Seit wann weder Energie- noch Datensparen die App bremst, 0: gerade gebremst. */
+    internal fun since(open: Boolean, old: Long, now: Long) = if (!open) 0 else if (old in 1..now) old else now
+    /** Wann das Handy die App beendet hat, falls Android es sagt. Derselbe Grund steht auch für Wegwischen, Aufräumen im Hintergrund und Updates, dabei bleibt der Auftrag. */
+    internal fun stopped(l: List<Pair<Long, String>>, last: Long, now: Long) = l.firstOrNull { (t, text) -> t in last..now && text.contains("stop", true) && !text.contains("install", true) }?.first
+    /** Der Netzausfall, den der Text nennt: ein noch laufender ab einer Stunde, sonst der mit dem längsten Stück in den letzten 24 Stunden. Kurzes Aufflackern des Netzes zählt nicht. */
+    internal fun outage(l: List<Gap>, now: Long): Gap? { val m = merge(l.filter { !it.kill && it.to > now - 86400 && it.from <= now }, 600); return m.lastOrNull { it.to >= now - 60 && it.to - it.from >= 3600 } ?: m.maxByOrNull { it.to - maxOf(it.from, now - 86400) } }
     /** Die jüngste Beendigung, die im Streifen zu sehen ist. */
     internal fun killed(l: List<Gap>, slots: List<Slot>, now: Long): Gap? { val k = slots.lastIndexOf(Slot.KILL); if (k < 0) return null; val end = now - (47 - k) * 1800L; return l.lastOrNull { it.kill && it.from < end && it.to > end - 1800 } }
     private fun free(c: Context) = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
