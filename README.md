@@ -122,7 +122,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Berg, Polarlicht und Zeitfenster** sind Rechenwerte aus Wettermodellen. Sie ersetzen weder Lawinenbericht noch amtliche Warnung.
 - **Routenwetter** rechnet mit freier Fahrt und Modellwerten je Stunde, nicht mit Stau oder dem Zustand der Straße.
 - **Karte für unterwegs** lädt von selbst nur die Vorhersage. Radar und Satellit kommen per Knopf dazu (rund 4 MB) und gelten zwei Stunden.
-- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Ob das Handy die App bremst, steht unter **Einstellungen › Zuverlässigkeit**, mit dem Weg zur passenden Einstellung. „Kein Netz“ mit Uhrzeit erkennt die App ab Android 16 und nur, wenn ihr Akku auf „Nicht eingeschränkt“ steht; sonst heißt es „zu spät“.
+- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Ob das Handy die App bremst, steht unter **Einstellungen › Zuverlässigkeit**, mit dem Weg zur passenden Einstellung. „Kein Netz“ mit Uhrzeit erkennt die App ab Android 16 und nur, wenn ihr Akku auf „Nicht eingeschränkt“ steht; sonst heißt es „zu spät“. War zwischendurch der Datensparmodus an, sieht das für die App ebenfalls wie „kein Netz“ aus.
 
 ## Darauf ist Verlass
 

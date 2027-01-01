@@ -125,9 +125,23 @@ class RunsTest {
         val s = Runs.slots(l, now, 0, listOf(ago(778, 0, true), ago(700, 600)), hour); assertEquals(0, s.count { it in listOf(Runs.Slot.SLEEP, Runs.Slot.LATE, Runs.Slot.OFF) }); assertTrue(s.count { it == Runs.Slot.KILL } >= 24)
         assertEquals(0, Runs.slots(runs(*each(30)), now, 0, listOf(ago(20, 18, true)), hour).count { it == Runs.Slot.KILL }) } // gleich wieder geöffnet
 
+    @Test fun a_restart_does_not_hide_a_stopped_app() { val l = runs(*each(30, 1500, 360)) + plan(0); val gap = ago(350, 0, true)
+        val s = Runs.slots(l, now, now - 600, listOf(gap), hour); assertTrue(s.count { it == Runs.Slot.KILL } >= 9); assertNotEquals(Runs.Slot.OK, s.last())
+        // Uhrzeit unbekannt: war das Handy aus, kann es auch daran liegen
+        assertEquals(0, Runs.slots(l, now, now - 600, listOf(Runs.Gap(gap.from, gap.to, true, false)), hour).count { it == Runs.Slot.KILL }) }
+
+    @Test fun the_text_names_what_the_strip_shows() { fun o(vararg g: Runs.Gap) = Runs.outage(g.toList(), now)?.let { (now - it.from) / 60 to (now - it.to) / 60 }
+        assertEquals(420L to 180L, o(ago(2580, 1500), ago(420, 180))) // der längere ist über einen Tag her
+        assertEquals(180L to 0L, o(ago(660, 300), ago(180, 0))); assertEquals(660L to 300L, o(ago(660, 300), ago(5, 0))) // gerade offline, aber erst seit Kurzem
+        assertEquals(300L to 100L, o(ago(300, 200), ago(195, 100))); assertNull(o(ago(300, 200, true)))
+        val l = runs(*each(30, 1500, 1200), *each(30, 900, 600), *each(30, 200, 0)); val a = ago(1190, 905, true); val b = ago(590, 205, true); val late = ago(20, 18, true)
+        val s = Runs.slots(l, now, 0, listOf(a, b, late), hour); assertEquals(b, Runs.killed(listOf(a, b, late), s, now)); assertNull(Runs.killed(listOf(a), List(48) { Runs.Slot.OK }, now)) }
+
     @Test fun the_history_of_android_becomes_spans() { val t = now - 9000
         val g = Runs.offline(listOf(t to false, t + 600 to true, t + 4000 to false, t + 5000 to true, t + 5030 to false, t + 8000 to true), now)
-        assertEquals(listOf(t + 600 to t + 4000, t + 8000 to now), g.map { it.from to it.to }); assertTrue(Runs.offline(emptyList(), now).isEmpty()) }
+        assertEquals(listOf(t + 600 to t + 4000, t + 8000 to now), g.map { it.from to it.to }); assertTrue(Runs.offline(emptyList(), now).isEmpty())
+        // Davor kann auch ein Sparmodus das Netz gesperrt haben
+        assertEquals(listOf(t + 3000 to t + 4000), Runs.offline(listOf(t to true, t + 1000 to false, t + 2000 to true, t + 4000 to false), now, t + 3000).map { it.from to it.to }) }
 
     @Test fun gaps_join_age_and_survive() { val a = Runs.join(listOf(ago(300, 200), ago(2000, 1500)), listOf(ago(250, 100), ago(90, 80, true), ago(-10, -20)), now)
         assertEquals(listOf(now - 18000 to now - 6000, now - 5400 to now - 4800), a.map { it.from to it.to }); assertEquals(listOf(false, true), a.map { it.kill })

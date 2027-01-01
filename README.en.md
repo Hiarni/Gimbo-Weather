@@ -122,7 +122,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
 - **Route weather** assumes free roads and hourly model values, not traffic or road condition.
 - **Map for on the go** loads only the forecast by itself. Radar and satellite are added with a button (about 4 MB) and are good for two hours.
-- **Notices** follow Android's schedule, so not to the minute. **Settings › Reliability** shows whether your phone holds the app back, and leads to the right setting. The app recognises “offline” with times on Android 16 and later, and only if its battery use is set to “Unrestricted”; otherwise it says “late”.
+- **Notices** follow Android's schedule, so not to the minute. **Settings › Reliability** shows whether your phone holds the app back, and leads to the right setting. The app recognises “offline” with times on Android 16 and later, and only if its battery use is set to “Unrestricted”; otherwise it says “late”. If data saver was on in between, that also looks like “offline” to the app.
 
 ## You can rely on
 

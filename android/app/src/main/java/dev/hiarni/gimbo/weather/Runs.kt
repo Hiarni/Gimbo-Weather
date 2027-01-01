@@ -45,19 +45,25 @@ object Runs {
         return (kill + merge(off, 0)).sortedBy { it.from }.takeLast(100) }
     private fun merge(l: List<Gap>, space: Long) = l.sortedBy { it.from }.fold(emptyList<Gap>()) { r, g -> val x = r.lastOrNull(); if (x != null && g.from <= x.to + space) r.dropLast(1) + Gap(x.from, maxOf(x.to, g.to), false) else r + g }
     /** Zeiten ohne Netz aus dem Verlauf von Android: Zeitpunkt in Sekunden und worauf der Auftrag seither wartete. */
-    internal fun offline(h: List<Pair<Long, Boolean>>, now: Long) = h.mapIndexedNotNull { i, (t, off) -> Gap(t, h.getOrNull(i + 1)?.first ?: now, false).takeIf { off && it.to - it.from >= 60 } }
+    internal fun offline(h: List<Pair<Long, Boolean>>, now: Long, since: Long = 0) = h.mapIndexedNotNull { i, (t, off) -> Gap(maxOf(t, since), h.getOrNull(i + 1)?.first ?: now, false).takeIf { off && it.to - it.from >= 60 } }
 
     /**
-     * Liest, warum Läufe ausblieben. Muss vor jedem Anmelden geschehen, danach kennt Android den Verlauf nicht mehr. Fehlt der Auftrag [id], obwohl einer
+     * Liest, warum Läufe ausblieben. Muss vor jedem Anmelden geschehen, danach kennt Android den Verlauf nicht mehr. Fehlt der Auftrag, obwohl einer
      * geplant war, hat das Handy die App beendet: nur dabei löscht Android ihn. „Kein Netz“ meldet Android auch, wenn Energie- oder Datensparen das Netz
-     * sperrt; geglaubt wird es nur, wenn die App von beidem ausgenommen ist.
+     * sperrt; geglaubt wird es nur ab da, wo die App von beidem frei war („runOpen“).
      */
-    @Synchronized fun learn(c: Context, id: Int) { runCatching { val js = c.getSystemService(JobScheduler::class.java); val now = nowSec(); val last = marks().lastOrNull() ?: return
-        val more = if (js.getPendingJob(id) == null) { if (last.every == 0) return; val at = if (Build.VERSION.SDK_INT >= 30) c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED || it.reason == ApplicationExitInfo.REASON_USER_STOPPED }?.let { it.timestamp / 1000 }?.takeIf { it in last.time..now } else null
+    @Synchronized fun learn(c: Context) { runCatching { val id = Jobs.ID; val js = c.getSystemService(JobScheduler::class.java); val now = nowSec(); val last = marks().lastOrNull() ?: return
+        val open = free(c) && c.getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+        val old = Store.prefs.getLong("runOpen", 0); val since = if (!open) 0 else if (old in 1..now) old else now; if (since != old) Store.prefs.edit().putLong("runOpen", since).apply()
+        val more = if (js.getPendingJob(id) == null) { if (last.every == 0) return; val at = if (Build.VERSION.SDK_INT >= 30) c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED && it.description?.contains("remove task") != true }?.let { it.timestamp / 1000 }?.takeIf { it in last.time..now } else null
                 listOf(Gap(at ?: last.time, now, true, at != null)) }
-            else if (Build.VERSION.SDK_INT >= 36 && free(c) && c.getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) offline(js.getPendingJobReasonsHistory(id).map { it.timestampMillis / 1000 to (JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY in it.pendingJobReasons) }, now)
+            else if (Build.VERSION.SDK_INT >= 36 && open) offline(js.getPendingJobReasonsHistory(id).map { it.timestampMillis / 1000 to (JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY in it.pendingJobReasons) }, now, since)
             else return
         if (more.isNotEmpty()) Store.prefs.edit().putString("runGaps", gapText(join(gaps(Store.prefs.getString("runGaps", "")!!), more, now))).apply() } }
+    /** Der Netzausfall, den der Text nennt: ein noch laufender ab einer Stunde, sonst der längste der letzten 24 Stunden. Kurzes Aufflackern des Netzes zählt nicht. */
+    internal fun outage(l: List<Gap>, now: Long): Gap? { val m = merge(l.filter { !it.kill && it.to > now - 86400 && it.from <= now }, 600); return m.lastOrNull { it.to >= now - 60 && it.to - it.from >= 3600 } ?: m.maxByOrNull { it.to - it.from } }
+    /** Die jüngste Beendigung, die im Streifen zu sehen ist. */
+    internal fun killed(l: List<Gap>, slots: List<Slot>, now: Long): Gap? { val k = slots.lastIndexOf(Slot.KILL); if (k < 0) return null; val end = now - (47 - k) * 1800L; return l.lastOrNull { it.kill && it.from < end && it.to > end - 1800 } }
     private fun free(c: Context) = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
 
     /**
@@ -67,14 +73,15 @@ object Runs {
      */
     internal fun slots(l: List<Mark>, now: Long, boot: Long, gaps: List<Gap> = emptyList(), hour: (Long) -> Int): List<Slot> {
         fun late(m: Mark, end: Long, from: Long = if (boot > m.time && boot <= end) boot else m.time) = m.every > 0 && end - from > m.every * 90L + 600
-        val fresh = BooleanArray(l.size); for (i in 1 until l.size) fresh[i] = !l[i].ran && (fresh[i - 1] || late(l[i - 1], l[i].time))
+        val fresh = BooleanArray(l.size); for (i in 1 until l.size) fresh[i] = !l[i].ran && (fresh[i - 1] || late(l[i - 1], l[i].time, l[i - 1].time))
         return (0 until 48).map { k -> var end = now - (47 - k) * 1800L; val start = end - 1800
             if (l.any { it.ran && it.time > start && it.time <= end }) return@map Slot.OK
             var i = l.indexOfLast { it.time <= end }; if (i < 0) return@map Slot.NONE
             while (fresh[i] && l[i].time > start) end = l[i--].time
-            val m = l[i]; if (m.every == 0 || boot > m.time && end <= boot && boot <= (l.getOrNull(i + 1)?.time ?: now)) return@map Slot.NONE // in genau dieser Pause eingeschaltet
-            if (!late(m, end)) return@map if (fresh[i] || late(m, end, m.time)) Slot.NONE else Slot.OK
             fun inside(g: Gap) = minOf(g.to, end) - maxOf(g.from, start)
+            val m = l[i]; if (gaps.any { it.kill && it.sure && inside(it) > 0 } && late(m, end, m.time)) return@map Slot.KILL // auch wenn das Handy danach neu gestartet hat
+            if (m.every == 0 || boot > m.time && end <= boot && boot <= (l.getOrNull(i + 1)?.time ?: now)) return@map Slot.NONE // in genau dieser Pause eingeschaltet
+            if (!late(m, end)) return@map if (fresh[i] || late(m, end, m.time)) Slot.NONE else Slot.OK
             if (gaps.any { it.kill && inside(it) > 0 }) Slot.KILL else if (gaps.sumOf { if (it.kill) 0L else maxOf(inside(it), 0) } >= (end - start) / 2) Slot.OFF
             else if (hour(start).let { it >= 22 || it < 7 }) Slot.SLEEP else Slot.LATE
         }
@@ -87,7 +94,7 @@ object Runs {
     /** Der wichtigste Grund, warum Hinweise ausbleiben. [late]: halbe Stunden ohne Lauf. */
     internal fun cause(idle: Boolean, battery: Boolean, mute: Boolean, killed: Boolean, saver: Boolean, data: Boolean, late: Int) = when { idle -> null; battery -> Cause.BATTERY; mute -> Cause.NOTES; killed -> Cause.KILLED; saver -> Cause.SAVER; data -> Cause.DATA; late >= 4 -> Cause.UNKNOWN; else -> null }
 
-    fun state(c: Context): State {
+    fun state(c: Context): State { learn(c) // sonst endete ein laufender Ausfall beim Öffnen der App
         val s = Store.settings.value; val now = nowSec(); val l = marks(); val boot = now - SystemClock.elapsedRealtime() / 1000
         val gaps = gaps(Store.prefs.getString("runGaps", "")!!)
         val slots = slots(l, now, boot, gaps) { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
@@ -105,8 +112,7 @@ object Runs {
             Row(t("Datensparmodus", "Data saver"), if (dataBad) t("An", "On") else if (data == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED) t("Ausgenommen", "Exempt") else t("Aus", "Off"), dataBad),
             Row(t("Energiesparmodus", "Battery saver"), if (saver) t("An", "On") else t("Aus", "Off"), saver))
         val cause = cause(every == 0 && l.isNotEmpty(), shut || rare, !notes && alerts, Slot.KILL in slots, saver, dataBad, late)
-        // Der längste Ausfall, kurzes Aufflackern des Netzes nicht mitgezählt
-        val off = if (slots.count { it == Slot.OFF } >= 4) merge(gaps.filter { !it.kill }, 600).maxByOrNull { it.to - it.from } else null
+        val off = if (slots.count { it == Slot.OFF } >= 4) outage(gaps, now) else null
         fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
         val title = when (cause) {
             Cause.BATTERY -> t("Android bremst die App", "Android is holding the app back"); Cause.NOTES -> t("Hinweise sind nicht erlaubt", "Notices aren't allowed")
@@ -117,7 +123,7 @@ object Runs {
                 else if (off != null) { if (off.to >= now - 60) t("Kein Netz seit ${at(off.from)}. Sobald wieder Netz da ist, geht es weiter.", "Offline since ${at(off.from)}. It continues once you're back online.")
                     else t("Kein Netz von ${at(off.from)} bis ${at(off.to)}. ", "Offline from ${at(off.from)} to ${at(off.to)}. ") + if (l.any { it.ran && it.time >= off.to - 60 }) t("Seither läuft wieder alles.", "Running again since.") else t("Der nächste Lauf holt alles nach.", "The next run catches up.") }
                 else t("Geplant ist etwa alle $every Minuten ein Lauf", "A run is planned about every $every minutes")
-            Cause.KILLED -> { val g = gaps.filter { it.kill }.maxBy { it.to - it.from }
+            Cause.KILLED -> { val g = killed(gaps, slots, now)!!
                 (if (g.sure) t("${at(g.from)} vom Handy beendet. ", "Stopped by the phone ${at(g.from)}. ") else t("Nach ${at(g.from)} vom Handy beendet. ", "Stopped by the phone after ${at(g.from)}. ")) +
                     if (alerts) t("Bis zum Öffnen der App kamen keine Hinweise.", "No notices until you opened the app.") else t("Bis zum Öffnen der App wurde nichts aufgefrischt.", "Nothing was refreshed until you opened the app.") }
             Cause.NOTES -> t("Die App läuft, darf aber nichts melden", "The app runs but may not notify you")
