@@ -104,7 +104,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 | **Hinweise** | Unwetter ab gewählter Stufe für alle Orte, Regen, Frost, Hitze, Pollen nach Art, Blitze im Umkreis von 40 km, Wirbelsturm näher als 1000 km, Polarlicht, Goldene Stunde, Morgenübersicht |
 | **Regen-Countdown** | Zählt auf dem Sperrbildschirm, bis der Regen kommt oder aufhört; weggewischt bleibt er für diesen Regen still |
 | **Nachtruhe** | Beginn zwischen 21 und 0 Uhr, Ende zwischen 5 und 8 Uhr: nur Unwetter- und Sturmwarnungen, Regen, Blitze und Polarlicht als Ausnahme wählbar. Zum Aufstehen ist alles frisch geladen |
-| **Zuverlässigkeit** | Zeigt die Hintergrundläufe der letzten 24 Stunden und führt zur passenden Einstellung, wenn das Handy die App bremst |
+| **Zuverlässigkeit** | Zeigt die Hintergrundläufe der letzten 24 Stunden, nennt den Grund für Lücken (kein Netz, vom Handy beendet) und führt zur passenden Einstellung |
 | **Widgets** | Uhr mit Wetter, Tagesbogen, fünf Tage, Tagesliste, 24 Stunden, Radarbild, Windrose, Regen und Warnungen, Monat. Je Widget Ort, Schrift, Hintergrund, Deckkraft und Größe, auch von einem anderen übernommen |
 | **Startbildschirm** | Lebendiger Hintergrund, Kachel in den Schnelleinstellungen, Abkürzungen am App-Symbol zu Radar, Route, Stürmen und Orten, Wetterbild zum Teilen |
 | **Orte** | Bis zu 30, Suche nach Name (deutsch, englisch und in der Handysprache) oder Postleitzahl, Standort nur ungefähr |
@@ -122,7 +122,7 @@ Radar, Satellit, Blitze und Stürme in voller Auflösung · neun Widgets · kost
 - **Berg, Polarlicht und Zeitfenster** sind Rechenwerte aus Wettermodellen. Sie ersetzen weder Lawinenbericht noch amtliche Warnung.
 - **Routenwetter** rechnet mit freier Fahrt und Modellwerten je Stunde, nicht mit Stau oder dem Zustand der Straße.
 - **Karte für unterwegs** lädt von selbst nur die Vorhersage. Radar und Satellit kommen per Knopf dazu (rund 4 MB) und gelten zwei Stunden.
-- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Ob das Handy die App bremst, steht unter **Einstellungen › Zuverlässigkeit**, mit dem Weg zur passenden Einstellung.
+- **Hinweise** kommen nach dem Takt von Android, also nicht auf die Minute. Ob das Handy die App bremst, steht unter **Einstellungen › Zuverlässigkeit**, mit dem Weg zur passenden Einstellung. „Kein Netz“ mit Uhrzeit erkennt die App ab Android 16 und nur, wenn ihr Akku auf „Nicht eingeschränkt“ steht; sonst heißt es „zu spät“.
 
 ## Darauf ist Verlass
 

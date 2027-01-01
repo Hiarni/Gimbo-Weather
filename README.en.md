@@ -104,7 +104,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 | **Notices** | Severe weather from the level you choose for all places, rain, frost, heat, pollen by type, lightning within 40 km, cyclone within 1000 km, aurora, golden hour, morning overview |
 | **Rain countdown** | Counts down on the lock screen until rain starts or stops; swiped away, it stays silent for that rain |
 | **Quiet hours** | Starting between 9 pm and midnight, ending between 5 and 8 am: only severe weather and storm warnings, with rain, lightning and aurora as optional exceptions. Everything is freshly loaded when you get up |
-| **Reliability** | Shows the background runs of the last 24 hours and leads to the right setting when your phone holds the app back |
+| **Reliability** | Shows the background runs of the last 24 hours, names the reason for gaps (offline, stopped by the phone) and leads to the right setting |
 | **Widgets** | Clock with weather, day arc, five days, day list, 24 hours, radar image, wind rose, rain and warnings, month. Place, text, background, opacity and size per widget, or copied from another one |
 | **Home screen** | Live wallpaper, quick settings tile, shortcuts on the app icon to radar, route, storms and places, weather picture to share |
 | **Places** | Up to 30, search by name (German, English and the phone's language) or postal code, approximate location only |
@@ -122,7 +122,7 @@ Radar, satellite, lightning and storms in full resolution · nine widgets · fre
 - **Mountain, aurora and best times** are calculated from weather models. They replace neither an avalanche report nor an official warning.
 - **Route weather** assumes free roads and hourly model values, not traffic or road condition.
 - **Map for on the go** loads only the forecast by itself. Radar and satellite are added with a button (about 4 MB) and are good for two hours.
-- **Notices** follow Android's schedule, so not to the minute. **Settings › Reliability** shows whether your phone holds the app back, and leads to the right setting.
+- **Notices** follow Android's schedule, so not to the minute. **Settings › Reliability** shows whether your phone holds the app back, and leads to the right setting. The app recognises “offline” with times on Android 16 and later, and only if its battery use is set to “Unrestricted”; otherwise it says “late”.
 
 ## You can rely on
 

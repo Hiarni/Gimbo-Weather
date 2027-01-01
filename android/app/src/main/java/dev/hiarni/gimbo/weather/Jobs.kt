@@ -25,7 +25,7 @@ import java.time.LocalTime
 /** Regelmäßiges Auffrischen: Wetter, Widgets, Hinweise, Sicherung und Update-Prüfung. Android bündelt die Läufe. */
 class Jobs : JobService() {
     private val stops = java.util.concurrent.ConcurrentHashMap<Int, Boolean>() // je Aufgabe, beide können zugleich laufen
-    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { val c = applicationContext; runCatching { if (id == ONCE) widgets(c) { stops.containsKey(id) } else if (id == DAY) day(c) else synchronized(turn) { if (!stops.containsKey(id)) try { work(c) { stops.containsKey(id) } } finally { if (!stops.containsKey(id)) Runs.ran(c, minutes(c)); schedule(c) } } }; jobFinished(p, false) }.start(); return true }
+    override fun onStartJob(p: JobParameters): Boolean { val id = p.jobId; stops.remove(id); Thread { val c = applicationContext; runCatching { if (id == ONCE) widgets(c) { stops.containsKey(id) } else if (id == DAY) day(c) else synchronized(turn) { if (!stops.containsKey(id)) try { if (id == ID) { Store.init(c); Runs.learn(c, ID) }; work(c) { stops.containsKey(id) } } finally { if (!stops.containsKey(id)) Runs.ran(c, minutes(c)); schedule(c) } } }; jobFinished(p, false) }.start(); return true }
     override fun onStopJob(p: JobParameters): Boolean { stops[p.jobId] = true; return false }
 
     companion object {
@@ -55,7 +55,7 @@ class Jobs : JobService() {
 
         fun schedule(c: Context) {
             val s = Store.settings.value; val js = c.getSystemService(JobScheduler::class.java)
-            midnight(c); val min = minutes(c); val every = min * 60_000L
+            Runs.learn(c, ID); midnight(c); val min = minutes(c); val every = min * 60_000L
             if (min == 0) { js.cancel(ID); js.cancel(DAWN); Runs.plan(0); return }
             dawn(c, s, js)
             // Unverändert: laufenden Takt nicht neu beginnen, sonst rückt der nächste Lauf bei jedem Öffnen weiter

@@ -1,7 +1,10 @@
 package dev.hiarni.gimbo.weather
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.app.job.JobScheduler
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -19,8 +22,8 @@ import android.provider.Settings.EXTRA_APP_PACKAGE
 object Runs {
     /** Ein Lauf ([ran]) oder ein neuer Takt. [every] Minuten bis zum nächsten Lauf, 0: nichts geplant. */
     class Mark(val time: Long, val every: Int, val ran: Boolean)
-    /** Halbe Stunde der Übersicht: in Ordnung, zu spät, zu spät in der Nacht (Tiefschlaf ist normal), nichts bekannt. */
-    enum class Slot { OK, LATE, SLEEP, NONE }
+    /** Halbe Stunde der Übersicht: in Ordnung, zu spät, zu spät in der Nacht (Tiefschlaf ist normal), ohne Netz, vom Handy beendet, nichts bekannt. */
+    enum class Slot { OK, LATE, SLEEP, OFF, KILL, NONE }
 
     internal fun parse(s: String) = s.split(';').mapNotNull { x -> val f = x.split(':'); if (f.size == 3) Mark(f[0].toLongOrNull() ?: return@mapNotNull null, f[1].toIntOrNull() ?: return@mapNotNull null, f[2] == "1") else null }
     internal fun text(l: List<Mark>) = l.joinToString(";") { "${it.time}:${it.every}:${if (it.ran) 1 else 0}" }
@@ -33,32 +36,64 @@ object Runs {
     fun ran(c: Context, every: Int) { put(Mark(nowSec(), every, true)); if (Build.VERSION.SDK_INT >= 28) Store.prefs.edit().putBoolean("runRare", c.getSystemService(UsageStatsManager::class.java).appStandbyBucket >= UsageStatsManager.STANDBY_BUCKET_RARE).apply() }
     fun plan(every: Int) { if (every > 0 || (marks().lastOrNull()?.every ?: 0) > 0) put(Mark(nowSec(), every, false)) }
 
+    /** Warum kein Lauf kam: vom Handy beendet ([kill], [sure]: Uhrzeit bekannt) oder kein Netz. */
+    class Gap(val from: Long, val to: Long, val kill: Boolean, val sure: Boolean = true)
+    internal fun gaps(s: String) = s.split(';').mapNotNull { x -> val f = x.split(':'); if (f.size == 4) Gap(f[0].toLongOrNull() ?: return@mapNotNull null, f[1].toLongOrNull() ?: return@mapNotNull null, f[2] == "K", f[3] == "1") else null }
+    internal fun gapText(l: List<Gap>) = l.joinToString(";") { "${it.from}:${it.to}:${if (it.kill) "K" else "N"}:${if (it.sure) 1 else 0}" }
+    /** Derselbe Netzausfall wird bei jedem Nachsehen wieder gemeldet, oft länger: überlappende werden einer. Was einen Tag vorbei ist oder in der Zukunft läge, fällt weg. */
+    internal fun join(old: List<Gap>, more: List<Gap>, now: Long): List<Gap> { val (kill, off) = (old + more).filter { it.to >= now - 86400 && it.from <= now && it.to > it.from }.partition { it.kill }
+        return (kill + merge(off, 0)).sortedBy { it.from }.takeLast(100) }
+    private fun merge(l: List<Gap>, space: Long) = l.sortedBy { it.from }.fold(emptyList<Gap>()) { r, g -> val x = r.lastOrNull(); if (x != null && g.from <= x.to + space) r.dropLast(1) + Gap(x.from, maxOf(x.to, g.to), false) else r + g }
+    /** Zeiten ohne Netz aus dem Verlauf von Android: Zeitpunkt in Sekunden und worauf der Auftrag seither wartete. */
+    internal fun offline(h: List<Pair<Long, Boolean>>, now: Long) = h.mapIndexedNotNull { i, (t, off) -> Gap(t, h.getOrNull(i + 1)?.first ?: now, false).takeIf { off && it.to - it.from >= 60 } }
+
+    /**
+     * Liest, warum Läufe ausblieben. Muss vor jedem Anmelden geschehen, danach kennt Android den Verlauf nicht mehr. Fehlt der Auftrag [id], obwohl einer
+     * geplant war, hat das Handy die App beendet: nur dabei löscht Android ihn. „Kein Netz“ meldet Android auch, wenn Energie- oder Datensparen das Netz
+     * sperrt; geglaubt wird es nur, wenn die App von beidem ausgenommen ist.
+     */
+    @Synchronized fun learn(c: Context, id: Int) { runCatching { val js = c.getSystemService(JobScheduler::class.java); val now = nowSec(); val last = marks().lastOrNull() ?: return
+        val more = if (js.getPendingJob(id) == null) { if (last.every == 0) return; val at = if (Build.VERSION.SDK_INT >= 30) c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 10).firstOrNull { it.reason == ApplicationExitInfo.REASON_USER_REQUESTED || it.reason == ApplicationExitInfo.REASON_USER_STOPPED }?.let { it.timestamp / 1000 }?.takeIf { it in last.time..now } else null
+                listOf(Gap(at ?: last.time, now, true, at != null)) }
+            else if (Build.VERSION.SDK_INT >= 36 && free(c) && c.getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus != ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) offline(js.getPendingJobReasonsHistory(id).map { it.timestampMillis / 1000 to (JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CONNECTIVITY in it.pendingJobReasons) }, now)
+            else return
+        if (more.isNotEmpty()) Store.prefs.edit().putString("runGaps", gapText(join(gaps(Store.prefs.getString("runGaps", "")!!), more, now))).apply() } }
+    private fun free(c: Context) = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
+
     /**
      * Die letzten 24 Stunden in halben Stunden. Android darf einen Lauf um den halben Takt verschieben; erst was darüber und über zehn Minuten Spiel
-     * hinausgeht, ist zu spät. War das Handy aus ([boot] liegt in der Pause), zählt erst die Zeit seit dem Einschalten.
+     * hinausgeht, ist zu spät. War das Handy aus ([boot] liegt in der Pause), zählt erst die Zeit seit dem Einschalten. Nach einer Lücke nur neu zu planen
+     * oder einzuschalten ist noch kein Lauf: bis zum nächsten bleibt es offen.
      */
-    internal fun slots(l: List<Mark>, now: Long, boot: Long, hour: (Long) -> Int): List<Slot> = (0 until 48).map { k ->
-        val end = now - (47 - k) * 1800L; val start = end - 1800
-        if (l.any { it.ran && it.time > start && it.time <= end }) return@map Slot.OK
-        val m = l.lastOrNull { it.time <= end } ?: return@map Slot.NONE
-        val off = boot > m.time && boot <= (l.firstOrNull { it.time > end }?.time ?: now) // in genau dieser Pause eingeschaltet
-        if (m.every == 0 || off && end <= boot) return@map Slot.NONE
-        if (end - (if (off) boot else m.time) <= m.every * 90L + 600) Slot.OK else if (hour(start).let { it >= 22 || it < 7 }) Slot.SLEEP else Slot.LATE
+    internal fun slots(l: List<Mark>, now: Long, boot: Long, gaps: List<Gap> = emptyList(), hour: (Long) -> Int): List<Slot> {
+        fun late(m: Mark, end: Long, from: Long = if (boot > m.time && boot <= end) boot else m.time) = m.every > 0 && end - from > m.every * 90L + 600
+        val fresh = BooleanArray(l.size); for (i in 1 until l.size) fresh[i] = !l[i].ran && (fresh[i - 1] || late(l[i - 1], l[i].time))
+        return (0 until 48).map { k -> var end = now - (47 - k) * 1800L; val start = end - 1800
+            if (l.any { it.ran && it.time > start && it.time <= end }) return@map Slot.OK
+            var i = l.indexOfLast { it.time <= end }; if (i < 0) return@map Slot.NONE
+            while (fresh[i] && l[i].time > start) end = l[i--].time
+            val m = l[i]; if (m.every == 0 || boot > m.time && end <= boot && boot <= (l.getOrNull(i + 1)?.time ?: now)) return@map Slot.NONE // in genau dieser Pause eingeschaltet
+            if (!late(m, end)) return@map if (fresh[i] || late(m, end, m.time)) Slot.NONE else Slot.OK
+            fun inside(g: Gap) = minOf(g.to, end) - maxOf(g.from, start)
+            if (gaps.any { it.kill && inside(it) > 0 }) Slot.KILL else if (gaps.sumOf { if (it.kill) 0L else maxOf(inside(it), 0) } >= (end - start) / 2) Slot.OFF
+            else if (hour(start).let { it >= 22 || it < 7 }) Slot.SLEEP else Slot.LATE
+        }
     }
 
-    enum class Cause { BATTERY, DATA, SAVER, NOTES, UNKNOWN }
+    enum class Cause { BATTERY, DATA, SAVER, NOTES, KILLED, UNKNOWN }
     class Row(val name: String, val value: String, val bad: Boolean)
-    class State(val title: String, val note: String, val bad: Boolean, val known: Boolean, val slots: List<Slot>, val count: Int, val last: Long, val every: Int, val rows: List<Row>, val cause: Cause?)
+    class State(val title: String, val note: String, val bad: Boolean, val known: Boolean, val slots: List<Slot>, val count: Int, val last: Long, val every: Int, val rows: List<Row>, val cause: Cause?, val free: Boolean)
 
     /** Der wichtigste Grund, warum Hinweise ausbleiben. [late]: halbe Stunden ohne Lauf. */
-    internal fun cause(idle: Boolean, battery: Boolean, mute: Boolean, saver: Boolean, data: Boolean, late: Int) = when { idle -> null; battery -> Cause.BATTERY; mute -> Cause.NOTES; saver -> Cause.SAVER; data -> Cause.DATA; late >= 4 -> Cause.UNKNOWN; else -> null }
+    internal fun cause(idle: Boolean, battery: Boolean, mute: Boolean, killed: Boolean, saver: Boolean, data: Boolean, late: Int) = when { idle -> null; battery -> Cause.BATTERY; mute -> Cause.NOTES; killed -> Cause.KILLED; saver -> Cause.SAVER; data -> Cause.DATA; late >= 4 -> Cause.UNKNOWN; else -> null }
 
     fun state(c: Context): State {
         val s = Store.settings.value; val now = nowSec(); val l = marks(); val boot = now - SystemClock.elapsedRealtime() / 1000
-        val slots = slots(l, now, boot) { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
+        val gaps = gaps(Store.prefs.getString("runGaps", "")!!)
+        val slots = slots(l, now, boot, gaps) { java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneId.systemDefault()).hour }
         val every = l.lastOrNull()?.every ?: 0; val late = slots.count { it == Slot.LATE }
         val power = c.getSystemService(PowerManager::class.java); val net = c.getSystemService(ConnectivityManager::class.java)
-        val free = power.isIgnoringBatteryOptimizations(c.packageName)
+        val free = free(c)
         val shut = Build.VERSION.SDK_INT >= 28 && c.getSystemService(ActivityManager::class.java).isBackgroundRestricted
         // Selten benutzte Apps lässt Android höchstens alle paar Stunden bis einmal am Tag laufen
         val rare = !free && Store.prefs.getBoolean("runRare", false)
@@ -69,23 +104,36 @@ object Runs {
             Row(t("Benachrichtigungen", "Notifications"), if (notes) t("Erlaubt", "Allowed") else t("Nicht erlaubt", "Not allowed"), !notes && alerts),
             Row(t("Datensparmodus", "Data saver"), if (dataBad) t("An", "On") else if (data == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED) t("Ausgenommen", "Exempt") else t("Aus", "Off"), dataBad),
             Row(t("Energiesparmodus", "Battery saver"), if (saver) t("An", "On") else t("Aus", "Off"), saver))
-        val cause = cause(every == 0 && l.isNotEmpty(), shut || rare, !notes && alerts, saver, dataBad, late)
+        val cause = cause(every == 0 && l.isNotEmpty(), shut || rare, !notes && alerts, Slot.KILL in slots, saver, dataBad, late)
+        // Der längste Ausfall, kurzes Aufflackern des Netzes nicht mitgezählt
+        val off = if (slots.count { it == Slot.OFF } >= 4) merge(gaps.filter { !it.kill }, 600).maxByOrNull { it.to - it.from } else null
+        fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
         val title = when (cause) {
             Cause.BATTERY -> t("Android bremst die App", "Android is holding the app back"); Cause.NOTES -> t("Hinweise sind nicht erlaubt", "Notices aren't allowed")
-            Cause.SAVER -> t("Energiesparmodus bremst", "Battery saver holds it back"); Cause.DATA -> t("Datensparmodus bremst", "Data saver holds it back"); Cause.UNKNOWN -> t("Läufe kommen zu spät", "Runs come late")
-            null -> if (every == 0 && l.isNotEmpty()) t("Nichts geplant", "Nothing planned") else if (l.none { it.ran }) t("Wird noch beobachtet", "Still observing") else t("Läuft wie geplant", "Running as planned") }
+            Cause.SAVER -> t("Energiesparmodus bremst", "Battery saver holds it back"); Cause.DATA -> t("Datensparmodus bremst", "Data saver holds it back"); Cause.KILLED -> t("Vom Handy beendet", "Stopped by the phone"); Cause.UNKNOWN -> t("Läufe kommen zu spät", "Runs come late")
+            null -> if (every == 0 && l.isNotEmpty()) t("Nichts geplant", "Nothing planned") else if (l.none { it.ran }) t("Wird noch beobachtet", "Still observing") else if (off != null) t("War lange ohne Netz", "Was offline for long") else t("Läuft wie geplant", "Running as planned") }
         val note = when (cause) {
-            null -> if (l.isEmpty()) t("Hier steht mehr nach dem ersten Lauf im Hintergrund", "More to see here after the first background run") else if (every == 0) t("Ohne Widgets und Hinweise ruht die App im Hintergrund", "Without widgets and notices the app rests in the background") else t("Geplant ist etwa alle $every Minuten ein Lauf", "A run is planned about every $every minutes")
+            null -> if (l.isEmpty()) t("Hier steht mehr nach dem ersten Lauf im Hintergrund", "More to see here after the first background run") else if (every == 0) t("Ohne Widgets und Hinweise ruht die App im Hintergrund", "Without widgets and notices the app rests in the background")
+                else if (off != null) { if (off.to >= now - 60) t("Kein Netz seit ${at(off.from)}. Sobald wieder Netz da ist, geht es weiter.", "Offline since ${at(off.from)}. It continues once you're back online.")
+                    else t("Kein Netz von ${at(off.from)} bis ${at(off.to)}. ", "Offline from ${at(off.from)} to ${at(off.to)}. ") + if (l.any { it.ran && it.time >= off.to - 60 }) t("Seither läuft wieder alles.", "Running again since.") else t("Der nächste Lauf holt alles nach.", "The next run catches up.") }
+                else t("Geplant ist etwa alle $every Minuten ein Lauf", "A run is planned about every $every minutes")
+            Cause.KILLED -> { val g = gaps.filter { it.kill }.maxBy { it.to - it.from }
+                (if (g.sure) t("${at(g.from)} vom Handy beendet. ", "Stopped by the phone ${at(g.from)}. ") else t("Nach ${at(g.from)} vom Handy beendet. ", "Stopped by the phone after ${at(g.from)}. ")) +
+                    if (alerts) t("Bis zum Öffnen der App kamen keine Hinweise.", "No notices until you opened the app.") else t("Bis zum Öffnen der App wurde nichts aufgefrischt.", "Nothing was refreshed until you opened the app.") }
             Cause.NOTES -> t("Die App läuft, darf aber nichts melden", "The app runs but may not notify you")
             Cause.DATA -> t("Unterwegs lädt die App im Hintergrund nichts", "On mobile data the app loads nothing in the background")
             else -> t("Hinweise können Stunden zu spät kommen", "Notices can be hours late") }
-        return State(title, note, cause != null, l.any { it.ran }, slots, l.count { it.ran && it.time > now - 86400 }, l.lastOrNull { it.ran }?.time ?: 0, every, rows, cause)
+        return State(title, note, cause != null, l.any { it.ran }, slots, l.count { it.ran && it.time > now - 86400 }, l.lastOrNull { it.ran }?.time ?: 0, every, rows, cause, free)
     }
+
+    /** Auch Redmi und Poco. Diese Handys beenden Apps ohne Autostart trotz „Nicht eingeschränkt“. */
+    val xiaomi get() = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
 
     /** Öffnet die passende Seite der Android-Einstellungen; gibt es sie nicht, die der App. */
     fun open(c: Context, cause: Cause) {
         val app = Uri.parse("package:${c.packageName}"); val details = Intent(ACTION_APPLICATION_DETAILS_SETTINGS, app)
-        val i = when (cause) { Cause.SAVER -> Intent(ACTION_BATTERY_SAVER_SETTINGS); Cause.DATA -> Intent(ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, app); Cause.NOTES -> Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, c.packageName); else -> details }
+        val i = when (cause) { Cause.SAVER -> Intent(ACTION_BATTERY_SAVER_SETTINGS); Cause.DATA -> Intent(ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, app); Cause.NOTES -> Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, c.packageName)
+            Cause.KILLED -> if (xiaomi) Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")) else details; else -> details }
         if (runCatching { c.startActivity(i) }.isFailure) runCatching { c.startActivity(details) }
     }
 }

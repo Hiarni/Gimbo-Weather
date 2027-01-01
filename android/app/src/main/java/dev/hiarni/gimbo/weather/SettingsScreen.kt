@@ -233,21 +233,28 @@ private fun NightPart(s: Settings, save: ((Settings) -> Settings) -> Unit) { val
 }
 
 @Composable
-private fun RunsBlock(r: Runs.State) { val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; val now = nowSec()
+private fun RunsBlock(r: Runs.State) { val ctx = LocalContext.current; val c = MaterialTheme.colorScheme; val now = nowSec(); val warn = Warn
     fun at(x: Long) = stamp(x, now, java.util.TimeZone.getDefault().getOffset(x * 1000) / 1000)
     Now(if (r.bad) false else if (r.known) true else null, if (r.last > 0) t("Zuletzt nachgesehen: ${at(r.last)}", "Last check: ${at(r.last)}") else t("Noch kein Lauf im Hintergrund", "No background run yet"), r.note)
-    val late = r.slots.count { it == Runs.Slot.LATE }; val sleep = r.slots.any { it == Runs.Slot.SLEEP }
-    val sum = (if (r.count == 1) t("1 Lauf", "1 run") else t("${r.count} Läufe", "${r.count} runs")) + t(" in den letzten 24 Stunden", " in the last 24 hours") + if (late > 0) t(", tagsüber ${Units(Store.settings.value).plain(late / 2.0, if (late % 2 == 0) 0 else 1)} Stunden zu spät", ", ${Units(Store.settings.value).plain(late / 2.0, if (late % 2 == 0) 0 else 1)} hours late by day") else ""
+    val late = r.slots.count { it == Runs.Slot.LATE }; val hours = Units(Store.settings.value).plain(late / 2.0, if (late % 2 == 0) 0 else 1)
+    val sum = (if (r.count == 1) t("1 Lauf", "1 run") else t("${r.count} Läufe", "${r.count} runs")) + t(" in den letzten 24 Stunden.", " in the last 24 hours.") + if (late > 0) t(" Tagsüber $hours Stunden zu spät.", " $hours hours late by day.") else ""
+    fun color(x: Runs.Slot) = when (x) { Runs.Slot.OK -> c.primary; Runs.Slot.SLEEP -> c.primary.copy(alpha = .45f); Runs.Slot.OFF -> c.onSurfaceVariant; Runs.Slot.NONE -> c.outlineVariant; else -> warn }
     if (r.slots.any { it != Runs.Slot.NONE }) {
-        Row(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = sum }, Arrangement.spacedBy(2.dp), Alignment.Bottom) { for (x in r.slots) Box(Modifier.weight(1f).height(if (x == Runs.Slot.OK) 34.dp else if (x == Runs.Slot.NONE) 3.dp else 8.dp).clip(RoundedCornerShape(2.dp)).background(when (x) { Runs.Slot.OK -> c.primary; Runs.Slot.LATE -> Warn; Runs.Slot.SLEEP -> c.primary.copy(alpha = .45f); Runs.Slot.NONE -> c.outlineVariant })) }
+        Row(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = sum }, Arrangement.spacedBy(2.dp), Alignment.Bottom) { for (x in r.slots) Box(Modifier.weight(1f).height(when (x) { Runs.Slot.OK -> 34.dp; Runs.Slot.NONE, Runs.Slot.OFF -> 3.dp; else -> 8.dp }).clip(RoundedCornerShape(2.dp)).background(color(x))) }
         Axis(*(4 downTo 1).map { at(now - it * 21600L).substringAfter(' ') }.toTypedArray(), t("Jetzt", "Now"))
-        Hint(sum + "." + if (sleep) t(" Nachts schläft ein ruhendes Handy tief, dann kommen Läufe gebündelt.", " At night a resting phone sleeps deeply and runs come bundled.") else "")
+        val kill = Runs.Slot.KILL in r.slots
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(4.dp)) { for ((x, name) in listOf(Runs.Slot.OK to t("gelaufen", "ran"), Runs.Slot.OFF to t("ohne Netz", "offline"), Runs.Slot.KILL to if (late > 0) t("beendet oder zu spät", "stopped or late") else t("beendet", "stopped"), Runs.Slot.LATE to t("zu spät", "late"), Runs.Slot.SLEEP to t("Nachtschlaf", "night sleep"))) if (x in r.slots && !(x == Runs.Slot.LATE && kill))
+            Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.width(9.dp).height(if (x == Runs.Slot.OFF) 3.dp else 9.dp).clip(RoundedCornerShape(2.dp)).background(color(x))); Text(name, color = c.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp)) } }
+        Hint(sum)
     }
     for (x in r.rows) Row(Modifier.fillMaxWidth()) { Text(x.name, color = c.onSurface, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(x.value, color = if (x.bad) Warn else c.onSurfaceVariant, fontSize = 15.sp, fontWeight = if (x.bad) FontWeight.SemiBold else null) }
-    val cause = r.cause ?: return
-    GimboButton(when (cause) { Runs.Cause.NOTES -> t("Benachrichtigungen erlauben", "Allow notifications"); Runs.Cause.DATA -> t("Vom Datensparen ausnehmen", "Exempt from data saver"); Runs.Cause.SAVER -> t("Energiesparmodus öffnen", "Open battery saver"); else -> t("Akku-Einstellungen öffnen", "Open battery settings") }, Modifier.fillMaxWidth()) { Runs.open(ctx, cause) }
+    val cause = r.cause ?: return; val auto = cause == Runs.Cause.KILLED && Runs.xiaomi; val own = cause == Runs.Cause.KILLED || cause == Runs.Cause.UNKNOWN
+    GimboButton(when { cause == Runs.Cause.NOTES -> t("Benachrichtigungen erlauben", "Allow notifications"); cause == Runs.Cause.DATA -> t("Vom Datensparen ausnehmen", "Exempt from data saver"); cause == Runs.Cause.SAVER -> t("Energiesparmodus öffnen", "Open battery saver"); auto -> t("Autostart öffnen", "Open autostart"); own && r.free -> t("App-Infos öffnen", "Open app info"); else -> t("Akku-Einstellungen öffnen", "Open battery settings") }, Modifier.fillMaxWidth()) { Runs.open(ctx, cause) }
     if (cause == Runs.Cause.BATTERY) Hint(t("Dort „Akku“ wählen und auf „Nicht eingeschränkt“ stellen.", "Choose “Battery” there and set it to “Unrestricted”."))
-    if (cause == Runs.Cause.UNKNOWN) Hint(t("Android nennt keinen Grund. War das Handy lange ohne Netz? Sonst dort „Akku“ auf „Nicht eingeschränkt“ stellen; manche Hersteller haben zusätzlich eigene Akku-Sperren.", "Android gives no reason. Was the phone offline for long? Otherwise set “Battery” to “Unrestricted” there; some manufacturers add battery limits of their own."))
+    // Was schon richtig steht, nicht noch einmal raten
+    if (own) Hint((if (r.free) t("Der Akku ist schon richtig eingestellt. ", "Battery is already set correctly. ") else if (auto) t("In den App-Infos „Akku“ auf „Nicht eingeschränkt“ stellen. ", "In the app info, set “Battery” to “Unrestricted”. ") else t("Dort „Akku“ auf „Nicht eingeschränkt“ stellen. ", "Set “Battery” to “Unrestricted” there. ")) +
+        (if (auto) t("Bei Xiaomi hilft meist der Autostart: Gimbo Weather dort einschalten.", "On Xiaomi, autostart usually helps: turn on Gimbo Weather there.") else t("Manche Hersteller haben eigene Sperren: in den App-Infos nach „Autostart“ oder „Hintergrundaktivität“ suchen.", "Some manufacturers add limits of their own: look for “Autostart” or “Background activity” in the app info.")) +
+        if (cause == Runs.Cause.KILLED) t(" Zusätzlich die App in der Übersicht der letzten Apps mit dem Schloss festhalten", " Also lock the app in the recent apps overview") + (if (auto) "." else t(", falls es dort eines gibt.", ", if there is a lock.")) else "")
 }
 
 @Composable

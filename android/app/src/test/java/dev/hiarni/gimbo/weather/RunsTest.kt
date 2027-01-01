@@ -13,20 +13,20 @@ class RunsTest {
     private fun runs(vararg minutesAgo: Int, every: Int = 30) = minutesAgo.sortedDescending().map { Runs.Mark(now - it * 60L, every, true) }
     private fun each(step: Int, from: Int = 1500, to: Int = 0) = (from downTo to step step).toList().toIntArray()
 
-    @Test fun punctual_runs_are_all_fine() { for (e in listOf(15, 30, 60, 180)) { val s = Runs.slots(runs(*each(e), every = e), now, 0, hour); assertEquals(48, s.size); assertTrue("$e", s.all { it == Runs.Slot.OK }) } }
-    @Test fun android_may_shift_by_half_a_period() { val s = Runs.slots(runs(*each(45)), now, 0, hour); assertTrue(s.all { it == Runs.Slot.OK }) }
+    @Test fun punctual_runs_are_all_fine() { for (e in listOf(15, 30, 60, 180)) { val s = Runs.slots(runs(*each(e), every = e), now, 0, hour = hour); assertEquals(48, s.size); assertTrue("$e", s.all { it == Runs.Slot.OK }) } }
+    @Test fun android_may_shift_by_half_a_period() { val s = Runs.slots(runs(*each(45)), now, 0, hour = hour); assertTrue(s.all { it == Runs.Slot.OK }) }
     @Test fun a_gap_by_day_is_late_and_by_night_sleep() {
-        val day = Runs.slots(runs(*each(30, 1500, 240)), now, 0, hour) // seit 8 Uhr kein Lauf
+        val day = Runs.slots(runs(*each(30, 1500, 240)), now, 0, hour = hour) // seit 8 Uhr kein Lauf
         assertEquals(7, day.count { it == Runs.Slot.LATE }); assertEquals(Runs.Slot.LATE, day.last()); assertEquals(0, day.count { it == Runs.Slot.SLEEP })
-        val night = Runs.slots(runs(*each(30, 1500, 780), *each(30, 330, 0)), now, 0, hour) // 23:00 bis 6:30
+        val night = Runs.slots(runs(*each(30, 1500, 780), *each(30, 330, 0)), now, 0, hour = hour) // 23:00 bis 6:30
         assertEquals(0, night.count { it == Runs.Slot.LATE }); assertTrue(night.count { it == Runs.Slot.SLEEP } >= 10) }
     @Test fun nothing_known_and_nothing_planned_is_no_reproach() {
-        assertTrue(Runs.slots(emptyList(), now, 0, hour).all { it == Runs.Slot.NONE })
-        assertTrue(Runs.slots(listOf(Runs.Mark(now - 90_000, 0, false)), now, 0, hour).all { it == Runs.Slot.NONE })
-        val fresh = Runs.slots(runs(60, 30, 0), now, 0, hour); assertEquals(45, fresh.count { it == Runs.Slot.NONE }) }
-    @Test fun switched_off_phone_does_not_count() { val s = Runs.slots(runs(*each(30, 1500, 300), 10), now, now - 20 * 60, hour)
+        assertTrue(Runs.slots(emptyList(), now, 0, hour = hour).all { it == Runs.Slot.NONE })
+        assertTrue(Runs.slots(listOf(Runs.Mark(now - 90_000, 0, false)), now, 0, hour = hour).all { it == Runs.Slot.NONE })
+        val fresh = Runs.slots(runs(60, 30, 0), now, 0, hour = hour); assertEquals(45, fresh.count { it == Runs.Slot.NONE }) }
+    @Test fun switched_off_phone_does_not_count() { val s = Runs.slots(runs(*each(30, 1500, 300), 10), now, now - 20 * 60, hour = hour)
         assertEquals(0, s.count { it == Runs.Slot.LATE }); assertTrue(s.count { it == Runs.Slot.NONE } >= 8) }
-    @Test fun a_restart_excuses_only_its_own_gap() { val s = Runs.slots(runs(*each(30, 1500, 240), *each(30, 60, 0)), now, now - 30 * 60, hour)
+    @Test fun a_restart_excuses_only_its_own_gap() { val s = Runs.slots(runs(*each(30, 1500, 240), *each(30, 60, 0)), now, now - 30 * 60, hour = hour)
         assertTrue(s.count { it == Runs.Slot.LATE } >= 4); assertEquals(0, s.count { it == Runs.Slot.NONE }) }
     @Test fun marks_survive_and_stay_short() { var l = emptyList<Runs.Mark>(); for (i in 0..400) l = Runs.add(l, Runs.Mark(now + i * 900L, 15, i % 2 == 0))
         assertTrue(l.size in 97..99); assertTrue(l.first().time < l.last().time - 86400); assertEquals(Runs.text(l), Runs.text(Runs.parse(Runs.text(l)))); assertEquals(1, Runs.parse("x;5:3;7:15:1;").size)
@@ -48,8 +48,9 @@ class RunsTest {
         val rest = Settings(night = true, notifyWarn = true, notifyStorm = true, nightKeep = emptyList()); assertEquals(rest, all.at(23 * 60)); assertEquals(all, all.at(12 * 60)); assertEquals(rest, all.at(359)); assertEquals(all, all.at(360))
         assertEquals(rest.copy(notifyRain = true, notifyShower = true, nightKeep = listOf("rain")), all.copy(nightKeep = listOf("rain")).at(0)) }
     @Test fun work_is_due_with_some_slack() { assertTrue(Jobs.due(0, now, 60)); assertFalse(Jobs.due(now - 3299, now, 60)); assertTrue(Jobs.due(now - 3300, now, 60)); assertTrue(Jobs.due(now + 10, now, 60)) }
-    @Test fun the_weightiest_cause_is_named() { fun c(idle: Boolean = false, battery: Boolean = false, mute: Boolean = false, saver: Boolean = false, data: Boolean = false, late: Int = 0): Runs.Cause? { return Runs.cause(idle, battery, mute, saver, data, late) }
+    @Test fun the_weightiest_cause_is_named() { fun c(idle: Boolean = false, battery: Boolean = false, mute: Boolean = false, killed: Boolean = false, saver: Boolean = false, data: Boolean = false, late: Int = 0): Runs.Cause? { return Runs.cause(idle, battery, mute, killed, saver, data, late) }
         assertEquals(Runs.Cause.BATTERY, c(battery = true, mute = true, late = 9)); assertEquals(Runs.Cause.NOTES, c(mute = true, saver = true)); assertEquals(Runs.Cause.SAVER, c(saver = true, data = true)); assertEquals(Runs.Cause.DATA, c(data = true))
+        assertEquals(Runs.Cause.BATTERY, c(battery = true, killed = true)); assertEquals(Runs.Cause.NOTES, c(mute = true, killed = true)); assertEquals(Runs.Cause.KILLED, c(killed = true, saver = true, late = 9))
         assertNull(c(idle = true, saver = true, late = 9)); assertNull(c(late = 3)); assertEquals(Runs.Cause.UNKNOWN, c(late = 4)) }
     @Test fun dawn_comes_before_getting_up() { val z = ZoneId.of("Europe/Vienna"); fun at(h: Int, m: Int) = ZonedDateTime.of(2026, 12, 29, h, m, 0, 0, z)
         assertEquals((7 * 60 + 35) * 60_000L, Jobs.untilDawn(at(22, 0), 6)); assertEquals(5 * 60_000L, Jobs.untilDawn(at(5, 30), 6)); assertEquals(24 * 3600_000L, Jobs.untilDawn(at(5, 35), 6)) }
@@ -99,4 +100,37 @@ class RunsTest {
         fun dir(v: Float) = Grid(b[0], b[1], b[2], b[3], g.times, g.fields + ("u" to Array(3) { FloatArray(121) }) + ("v" to Array(3) { FloatArray(121) { v } })).at(47.0, 11.0, now)!!.dir
         assertEquals(0.0, dir(20f) % 360, .01); assertEquals(180.0, dir(-20f), .01) }
     @Test fun map_without_any_picture_starts_now() { val t = Radar.timeline(emptyList(), now + 1500, false); assertEquals(now, t.first().time); assertTrue(t.all { it.source == null }) }
+
+    private fun ago(from: Int, to: Int, kill: Boolean = false) = Runs.Gap(now - from * 60L, now - to * 60L, kill)
+    private fun plan(minutesAgo: Int, every: Int = 30) = Runs.Mark(now - minutesAgo * 60L, every, false)
+
+    @Test fun planning_again_is_not_a_run() { val old = runs(*each(30, 1500, 300))
+        val s = Runs.slots(old + plan(0), now, 0, hour = hour); assertEquals(Runs.Slot.LATE, s.last()); assertEquals(9, s.count { it == Runs.Slot.LATE })
+        // Danach offen, bis wirklich einer kommt, auch nach zweimal Planen
+        val open = Runs.slots(old + plan(70, 60) + plan(40), now, 0, hour = hour); assertEquals(Runs.Slot.NONE, open.last()); assertEquals(Runs.Slot.LATE, open[45])
+        assertEquals(Runs.Slot.OK, Runs.slots(old + plan(40) + runs(5), now, 0, hour = hour).last())
+        assertEquals(Runs.Slot.NONE, Runs.slots(old, now, now - 20 * 60, hour = hour).last()) // eben erst eingeschaltet
+        // Bleibt auch danach alles aus, ist es wieder zu spät
+        assertEquals(Runs.Slot.LATE, Runs.slots(old + plan(120), now, 0, hour = hour).last())
+        // Ein neuer Takt ohne Lücke davor und frisch Eingeschaltetes gelten wie bisher
+        assertTrue(Runs.slots(runs(*each(30, 1500, 30)) + plan(10, 180), now, 0, hour = hour).all { it == Runs.Slot.OK })
+        assertEquals(Runs.Slot.OK, Runs.slots(old + plan(290, 0) + plan(20), now, 0, hour = hour).last()) }
+
+    @Test fun hours_offline_are_not_late() { val l = runs(*each(30, 1500, 480), *each(30, 30, 0))
+        val s = Runs.slots(l, now, 0, listOf(ago(470, 40)), hour); assertEquals(0, s.count { it == Runs.Slot.LATE }); assertTrue(s.count { it == Runs.Slot.OFF } >= 13); assertEquals(Runs.Slot.OK, s.last())
+        assertEquals(0, Runs.slots(l, now, 0, listOf(ago(470, 455), ago(300, 290)), hour).count { it == Runs.Slot.OFF }) // kurz weg erklärt keine Lücke
+        assertEquals(s.size, Runs.slots(runs(*each(30)), now, 0, listOf(ago(1400, 0)), hour).count { it == Runs.Slot.OK }) } // ein Lauf zählt immer
+
+    @Test fun a_stopped_app_is_named_even_at_night() { val l = runs(*each(30, 1500, 780)) + plan(0)
+        val s = Runs.slots(l, now, 0, listOf(ago(778, 0, true), ago(700, 600)), hour); assertEquals(0, s.count { it in listOf(Runs.Slot.SLEEP, Runs.Slot.LATE, Runs.Slot.OFF) }); assertTrue(s.count { it == Runs.Slot.KILL } >= 24)
+        assertEquals(0, Runs.slots(runs(*each(30)), now, 0, listOf(ago(20, 18, true)), hour).count { it == Runs.Slot.KILL }) } // gleich wieder geöffnet
+
+    @Test fun the_history_of_android_becomes_spans() { val t = now - 9000
+        val g = Runs.offline(listOf(t to false, t + 600 to true, t + 4000 to false, t + 5000 to true, t + 5030 to false, t + 8000 to true), now)
+        assertEquals(listOf(t + 600 to t + 4000, t + 8000 to now), g.map { it.from to it.to }); assertTrue(Runs.offline(emptyList(), now).isEmpty()) }
+
+    @Test fun gaps_join_age_and_survive() { val a = Runs.join(listOf(ago(300, 200), ago(2000, 1500)), listOf(ago(250, 100), ago(90, 80, true), ago(-10, -20)), now)
+        assertEquals(listOf(now - 18000 to now - 6000, now - 5400 to now - 4800), a.map { it.from to it.to }); assertEquals(listOf(false, true), a.map { it.kill })
+        assertEquals(Runs.gapText(a), Runs.gapText(Runs.gaps(Runs.gapText(a)))); assertEquals(1, Runs.gaps("x;5:3;7:15:K:0;").size); assertFalse(Runs.gaps("7:15:K:0")[0].sure)
+        assertEquals(1, Runs.join(a, listOf(ago(300, 100)), now).count { !it.kill }) } // zweimal gelesen bleibt einmal
 }
